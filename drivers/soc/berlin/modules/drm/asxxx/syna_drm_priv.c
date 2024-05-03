@@ -6,6 +6,9 @@
 
 #include "drm_syna_drv.h"
 
+#include "dsih_displays.h"
+#include "dsih_core.h"
+#include "dsih_api.h"
 #include <drm/drm_crtc.h>
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_atomic_helper.h>
@@ -110,7 +113,7 @@ int syna_vpp_get_bm_details(struct dma_buf *dma_buf,
 
 int syna_dsi_panel_send_cmd (unsigned int cmdsize, unsigned char *pcmd)
 {
-	return 0;
+	return dsi_panel_send_cmd(cmdsize, pcmd);
 }
 
 void syna_push_buildin_frame(u32 plane)
