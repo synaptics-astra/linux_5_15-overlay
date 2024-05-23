@@ -113,8 +113,6 @@ int VPP_CA_Initialize(ENUM_TA_UUID_TYPE uuidType, struct device *dev)
 	if (g_vppCaContext.initialized)
 		return TEEC_SUCCESS;
 
-	g_vppCaContext.initialized = true;
-
 	VPP_CA_getVppTaUUID(uuidType, &TAVPP_CA_UUID);
 	/* ========================================================================
 	 *  [1] Connect to TEE
@@ -169,6 +167,8 @@ int VPP_CA_Initialize(ENUM_TA_UUID_TYPE uuidType, struct device *dev)
 		mutex_init(&(TAVPPInstance[index].shm_mutex));
 		TAVPPInstance[index].initialized = true;
 	}
+
+	g_vppCaContext.initialized = true;
 
 	return TEEC_SUCCESS;
 cleanup3:
@@ -299,6 +299,9 @@ int VPP_CA_GetResDescription(void *pOutBuffer, VPP_SHM_ID shmCmdId,
 		return MV_VPP_EBADPARAM;
 
 	index = VPP_CA_GetInstanceID();
+	if (!TAVPPInstance[index].initialized)
+		return -ENODEV;
+
 	pSession = &(TAVPPInstance[index].session);
 
 	pShm = &(TAVPPInstance[index].Shm);
@@ -428,6 +431,8 @@ int VPP_CA_PassVbufInfo(int is_vpp_ta, void *Vbuf_phyAddr, unsigned int VbufSize
 					pVppDesc->pVppVbufInfo_virt;
 
 	index = VPP_CA_GetInstanceID();
+	if (!TAVPPInstance[index].initialized)
+		return -ENODEV;
 	pSession = &(TAVPPInstance[index].session);
 	mutex_lock(&(TAVPPInstance[index].shm_mutex));
 
@@ -1348,6 +1353,8 @@ int VPP_CA_PassShm_InBuffer(void *pBuffer, unsigned int shmCmdId, unsigned int s
 	TEEC_SharedMemory *pShm;
 
 	index = VPP_CA_GetInstanceID();
+	if (!TAVPPInstance[index].initialized)
+		return -ENODEV;
 
 	pShm = &(TAVPPInstance[index].Shm);
 	if (pShm && pShm->size < sInBufferSize) {
@@ -1393,6 +1400,8 @@ int VPP_CA_PassShm_InOutBuffer(void *pInBuffer, void *pOutBuffer,
 		return MV_VPP_EBADPARAM;
 
 	index = VPP_CA_GetInstanceID();
+	if (!TAVPPInstance[index].initialized)
+		return -ENODEV;
 
 	pShm = &(TAVPPInstance[index].Shm);
 	if (pShm && pShm->size < sInBufferSize) {
