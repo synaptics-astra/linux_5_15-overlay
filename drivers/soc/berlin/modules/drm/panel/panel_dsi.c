@@ -93,6 +93,17 @@ static int syna_panel_dsi_disable(struct drm_panel *panel)
 
 static int syna_panel_dsi_prepare(struct drm_panel *panel)
 {
+	int err;
+	if (synaPanelInfo.supply) {
+		if (!regulator_is_enabled(synaPanelInfo.supply)) {
+			err = regulator_enable(synaPanelInfo.supply);
+			if (err < 0) {
+				pr_err("failed to enable supply: %d\n", err);
+				return err;
+			}
+		}
+	}
+
 	/* Release MIPI from Reset */
 	gpiod_set_value_cansleep(synaPanelInfo.mipirst, 0);
 	syna_dsi_panel_send_cmd(synaPanelInfo.cmdsize, synaPanelInfo.cmd);
@@ -103,8 +114,20 @@ static int syna_panel_dsi_prepare(struct drm_panel *panel)
 
 static int syna_panel_dsi_unprepare(struct drm_panel *panel)
 {
+	int err;
+
 	/* Reset the MIPI */
 	gpiod_set_value_cansleep(synaPanelInfo.mipirst, 1);
+
+	if (synaPanelInfo.supply) {
+		if (regulator_is_enabled(synaPanelInfo.supply)) {
+			err = regulator_disable(synaPanelInfo.supply);
+			if (err < 0) {
+				pr_err("failed to disable supply: %d\n", err);
+				return err;
+			}
+		}
+	}
 
 	return 0;
 }
@@ -210,10 +233,29 @@ int syna_panel_dsi_init(struct platform_device *pdev)
 	synaPanelTimings.pixelclock.min = synaPanelTimings.pixelclock.max = \
 					synaPanelTimings.pixelclock.typ = synaPanelInfo.panel_timing.pixelclock;
 
-	synaPanelInfo.mipirst = devm_fwnode_get_index_gpiod_from_child(&pdev->dev,
-									"mipirst", 0,
-									of_fwnode_handle(mipi_dev->of_node),
-									GPIOD_OUT_HIGH, "mipi");
+	synaPanelInfo.supply = devm_regulator_get_optional(&pdev->dev, "power");
+	if (IS_ERR(synaPanelInfo.supply)) {
+		if (PTR_ERR(synaPanelInfo.supply) == -EPROBE_DEFER)
+			return -EPROBE_DEFER;
+		else {
+			pr_info("External Regulator not available \n");
+			synaPanelInfo.supply = NULL;
+		}
+	}
+
+	if (synaPanelInfo.supply) {
+		if (!regulator_is_enabled(synaPanelInfo.supply)) {
+			err = regulator_enable(synaPanelInfo.supply);
+			if (err < 0)
+				pr_info("failed to enable supply: %d\n", err);
+		}
+	}
+
+	synaPanelInfo.mipirst = devm_fwnode_gpiod_get_index(&pdev->dev,
+				of_fwnode_handle(mipi_dev->of_node),
+				"mipirst", 0,
+				GPIOD_OUT_LOW, "mipi");
+
 	/* FIXME
 	 * In theory, if the mipirst gpio is not optional, we need to
 	 * return if above call fails, but the mipirst gpio is gotten
@@ -231,10 +273,10 @@ int syna_panel_dsi_init(struct platform_device *pdev)
 		}
 	}
 
-	synaPanelInfo.mipibl = devm_fwnode_get_index_gpiod_from_child(&pdev->dev,
-									"mipibl", 0,
-									of_fwnode_handle(mipi_dev->of_node),
-									GPIOD_OUT_HIGH, "mipibl");
+	synaPanelInfo.mipibl = devm_fwnode_gpiod_get_index(&pdev->dev,
+				of_fwnode_handle(mipi_dev->of_node),
+				"mipibl", 0,
+				GPIOD_OUT_HIGH, "mipibl");
 	if (IS_ERR(synaPanelInfo.mipibl)) {
 		/* Ignore the error other than probe defer */
 		if (PTR_ERR(synaPanelInfo.mipibl) == -EPROBE_DEFER)
@@ -244,16 +286,6 @@ int syna_panel_dsi_init(struct platform_device *pdev)
 	}
 
 	of_node_put(mipi_dev->of_node);
-
-	synaPanelInfo.supply = devm_regulator_get_optional(&pdev->dev, "power");
-	if (IS_ERR(synaPanelInfo.supply)) {
-		if (PTR_ERR(synaPanelInfo.supply) == -EPROBE_DEFER)
-			return -EPROBE_DEFER;
-		else {
-			pr_info("External Regulator not available \n");
-			synaPanelInfo.supply = NULL;
-		}
-	}
 
 	gpiod_set_value_cansleep(synaPanelInfo.mipirst, 0);
 	gpiod_set_value_cansleep(synaPanelInfo.mipibl, 1);

@@ -43,6 +43,26 @@ static SYNA_VBLANK_THREAD_PARAM_T vblank_thread_param[MAX_CRTC];
 module_param(display_enable, bool, 0444);
 MODULE_PARM_DESC(display_enable, "Enable all displays (default: Y)");
 
+int __weak syna_panel_lcdc_init(struct platform_device *pdev)
+{
+	return 0;
+}
+
+void __weak syna_panel_lcdc_deinit(void)
+{
+	return;
+}
+
+int __weak syna_panel_dsi_init(struct platform_device *pdev)
+{
+	return 0;
+}
+
+void __weak syna_panel_dsi_deinit(void)
+{
+	return;
+}
+
 static void syna_irq_handler(void *data)
 {
 	SYNA_VBLANK_THREAD_PARAM_T *vblankParam = data;
@@ -76,10 +96,11 @@ static int syna_early_load(struct drm_device *dev)
 	int err;
 	int crtc_index;
 	char vblank_thread_name[MAX_THEAD_NAME_CHAR];
+	struct platform_device *pdev = to_platform_device(dev->dev);
 
-	DRM_DEBUG("loading %s device\n", to_platform_device(dev->dev)->name);
+	DRM_DEBUG("loading %s device\n", pdev->name);
 
-	platform_set_drvdata(to_platform_device(dev->dev), dev);
+	platform_set_drvdata(pdev, dev);
 
 	dev_priv = kzalloc(sizeof(*dev_priv), GFP_KERNEL);
 	if (!dev_priv)
@@ -93,7 +114,11 @@ static int syna_early_load(struct drm_device *dev)
 	if (err != 0) {
 		goto err_gem_cleanup;
 	}
+
 	/* dsi panel init */
+	syna_panel_lcdc_init(pdev);
+	syna_panel_dsi_init(pdev);
+
 	/* Initialise the Device specific init*/
 	err = syna_vpp_dev_init(dev);
 	if (err) {
@@ -188,6 +213,8 @@ static void syna_late_unload(struct drm_device *dev)
 
 	dev_priv = dev->dev_private;
 	syna_modeset_late_cleanup(dev_priv);
+	syna_panel_lcdc_deinit();
+	syna_panel_dsi_deinit();
 
 	syna_vpp_exit(dev);
 	syna_gem_deinit(dev);

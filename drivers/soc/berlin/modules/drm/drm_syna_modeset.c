@@ -26,26 +26,6 @@ MODULE_PARM_DESC(async_flip_enable,
 		 "Enable support for 'faked' async flipping (default: Y)");
 MODULE_LICENSE("Dual MIT/GPL");
 
-int __weak syna_panel_lcdc_init(struct platform_device *pdev)
-{
-	return 0;
-}
-
-void __weak syna_panel_lcdc_deinit(void)
-{
-	return;
-}
-
-int __weak syna_panel_dsi_init(struct platform_device *pdev)
-{
-	return 0;
-}
-
-void __weak syna_panel_dsi_deinit(void)
-{
-	return;
-}
-
 void __weak syna_hdmi_add_debugfs_entry(struct syna_drm_private *dev_priv)
 {
 	return;
@@ -168,7 +148,6 @@ int syna_modeset_early_init(struct syna_drm_private *dev_priv)
 {
 	struct drm_device *dev = dev_priv->dev;
 	int err;
-	struct platform_device *pdev = to_platform_device(dev->dev);
 
 	drm_mode_config_init(dev);
 
@@ -184,9 +163,6 @@ int syna_modeset_early_init(struct syna_drm_private *dev_priv)
 		 dev->driver->name, async_flip_enable ? "enabled" : "disabled");
 
 	dev->mode_config.allow_fb_modifiers = false;
-
-	syna_panel_lcdc_init(pdev);
-	syna_panel_dsi_init(pdev);
 
 	syna_modeset_createEntries(dev_priv);
 
@@ -222,8 +198,6 @@ void syna_modeset_early_cleanup(struct syna_drm_private *dev_priv)
 void syna_modeset_late_cleanup(struct syna_drm_private *dev_priv)
 {
 	drm_mode_config_cleanup(dev_priv->dev);
-	syna_panel_lcdc_deinit( );
-	syna_panel_dsi_deinit();
 
 	DRM_DEBUG_DRIVER("cleaned up\n");
 }
