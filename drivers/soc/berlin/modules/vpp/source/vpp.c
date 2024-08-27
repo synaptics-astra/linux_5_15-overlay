@@ -17,57 +17,14 @@
 #define AVIO_VPP_CLK          "avio_vclk0"
 #define AVIO_VPP_DPICLK       "avio_dpiclk"
 
-static int vpp_is_recovery;
+static bool recovery;
+module_param(recovery, bool, 0400);
+
 static int vpp_initialized;
 static struct clk *g_vpp_clk;
 static struct clk *g_dpi_vpp_clk;
 
 static int enable_ampless_boot;
-
-#ifdef MODULE
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
-#define CMDLINE_LEN		1024
-static void parse_cmdline(void)
-{
-	char *data;
-	loff_t pos = 0;
-	struct file *file;
-	int ret;
-
-	data = vzalloc(CMDLINE_LEN);
-	if (!data)
-		return;
-
-	file = filp_open("/proc/cmdline", O_RDONLY, 0);
-	if (IS_ERR(file)) {
-		ret = PTR_ERR(file);
-		pr_err("%s:%d: Failed to open /proc/cmdline %d\n", __func__, __LINE__, ret);
-		goto err_free;
-	}
-
-	ret = kernel_read(file, data, CMDLINE_LEN, &pos);
-	if (ret < 0) {
-		pr_err("%s:%d: Failed to read /proc/cmdline %d\n", __func__, __LINE__, ret);
-		goto err;
-	}
-
-	vpp_is_recovery = (strstr(data, " recovery ") != NULL);
-
-err:
-	fput(file);
-err_free:
-	vfree(data);
-}
-#else
-static void parse_cmdline(void) {}
-
-static int __init recovery_setup(char *__unused)
-{
-	vpp_is_recovery = 1;
-	return 1;
-}
-__setup("recovery", recovery_setup);
-#endif
 
 int is_vpp_driver_initialized(void)
 {
@@ -79,13 +36,13 @@ void vpp_force_enable_recovery(bool enable)
 {
 	//Force enable only, don't allow force disable.
 	if (enable)
-		vpp_is_recovery = enable;
+		recovery = enable;
 }
 EXPORT_SYMBOL(vpp_force_enable_recovery);
 
 int VPP_Is_Recovery_Mode(void)
 {
-	return vpp_is_recovery;
+	return recovery;
 }
 EXPORT_SYMBOL(VPP_Is_Recovery_Mode);
 
@@ -183,14 +140,12 @@ static void vpp_read_config(struct platform_device *pdev)
 	vpp_force_enable_recovery(enable_ampless_boot);
 
 	pr_info("%s:%d: enable_ampless_boot - %x, is_recovery - %x\n",
-		__func__, __LINE__, enable_ampless_boot, vpp_is_recovery);
+		__func__, __LINE__, enable_ampless_boot, recovery);
 }
 
 static int syna_vpp_platform_probe(struct platform_device *pdev)
 {
 	int ret;
-
-	parse_cmdline();
 
 	//Defer probe until dependent soc module/s are probed/initialized
 	if (!is_avio_driver_initialized())
@@ -199,7 +154,7 @@ static int syna_vpp_platform_probe(struct platform_device *pdev)
 	//read enable_ampless_boot from dts file
 	vpp_read_config(pdev);
 
-	if (vpp_is_recovery) {
+	if (recovery) {
 		ret = vpp_clock_config(pdev);
 		if (ret) {
 			pr_err("VPP: Clock configuration failed\n");
@@ -212,7 +167,7 @@ static int syna_vpp_platform_probe(struct platform_device *pdev)
 		}
 	}
 
-	pr_info("vpp : probe successful, mode: %s\n", vpp_is_recovery ? "RECOVERY" : "NORMAL");
+	pr_info("vpp : probe successful, mode: %s\n", recovery ? "RECOVERY" : "NORMAL");
 	vpp_initialized = 1;
 	return 0;
 }
@@ -220,7 +175,7 @@ static int syna_vpp_platform_probe(struct platform_device *pdev)
 static int syna_vpp_platform_remove(struct platform_device *pdev)
 {
 	vpp_initialized = 0;
-	if (vpp_is_recovery) {
+	if (recovery) {
 		clk_disable_unprepare(g_vpp_clk);
 	}
 
