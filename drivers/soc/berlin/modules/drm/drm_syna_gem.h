@@ -34,10 +34,12 @@ struct syna_gem_object {
 	dma_addr_t dev_addr;
 	struct dma_buf *dma_buf;
 	phys_addr_t phyaddr;
+	phys_addr_t ptaddr;
 	void *kernel_vir_addr;
 
 	struct dma_buf_map dma_buf_map;
 	VPP_MEM shm_handle;
+	VPP_MEM_TYPE mem_type;
 };
 
 #define to_syna_obj(obj) container_of(obj, struct syna_gem_object, base)

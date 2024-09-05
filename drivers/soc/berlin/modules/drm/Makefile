@@ -37,6 +37,7 @@ else ifeq ($(SYNA_DRM_TYPE), asxxx)
 HEADER_PATH += -I$(srctree)/drivers/soc/berlin/modules/avio/fw_inc/myna2
 ccflags-y += -DUSE_AS470=1
 ccflags-y += -DGEN_3
+ccflags-y += -DCONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
 endif
 
 # Rotation can be supported from GPU

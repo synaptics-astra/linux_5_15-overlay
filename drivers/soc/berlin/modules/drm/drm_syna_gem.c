@@ -4,6 +4,7 @@
  *
  */
 #include <linux/dma-buf.h>
+#include <linux/dma-heap.h>
 
 #include <linux/slab.h>
 #include <linux/mutex.h>
@@ -12,6 +13,7 @@
 #include <drm/drm_prime.h>
 #include <linux/version.h>
 
+#include <synaptics/bm.h>
 #include "drm_syna_drv.h"
 #include "drm_syna_gem.h"
 #include "syna_drm.h"
@@ -93,9 +95,9 @@ static void syna_gem_free_buf(struct drm_gem_object *obj, struct syna_gem_object
 
 	if (syna_obj->shm_handle.handle) {
 		syna_vpp_reset_buffers(syna_obj);
-		VPP_MEM_FreeMemory(dev_priv->mem_list, VPP_MEM_TYPE_DMA, &syna_obj->shm_handle);
+		VPP_MEM_FreeMemory(dev_priv->mem_list, syna_obj->mem_type, &syna_obj->shm_handle);
 	} else if (syna_obj->sgt) {
-		DRM_DMABUF_UNMAP(syna_obj)
+		DRM_DMABUF_UNMAP(syna_obj);
 		dma_buf_end_cpu_access(syna_obj->dma_buf, DMA_BIDIRECTIONAL);
 	}
 }
@@ -136,8 +138,9 @@ void syna_gem_object_free_priv(struct drm_gem_object *obj)
 struct sg_table *syna_gem_prime_get_sg_table(struct drm_gem_object *obj)
 {
 	struct syna_gem_object *syna_obj = to_syna_obj(obj);
-	struct sg_table *sgt;
-	int ret;
+		struct sg_table *sgt, *sgt_dst;
+	struct scatterlist *sg, *sg_dst;
+	int ret, i;
 
 	if (!syna_obj) {
 		DRM_ERROR("%s %d  syna obj is NULL!!\n", __func__, __LINE__);
@@ -146,6 +149,27 @@ struct sg_table *syna_gem_prime_get_sg_table(struct drm_gem_object *obj)
 	if (syna_obj->sgt) {
 		DRM_DEBUG_PRIME("passing the imported sgt for syna_gem_prime_get_sg_table\n");
 		sgt = syna_obj->sgt;
+
+	} else if (syna_obj->shm_handle.table) {
+		sgt_dst = syna_obj->shm_handle.table;
+		DRM_DEBUG_PRIME("exporting sgt table for dmabuf %p, sgt entries:%d\n", syna_obj->shm_handle.handle, sgt_dst->nents);
+		sgt = kzalloc(sizeof(*sgt), GFP_KERNEL);
+		if (!sgt) {
+			DRM_ERROR("failed to allocate sgt\n");
+			return ERR_PTR(-ENOMEM);
+		}
+		ret = sg_alloc_table(sgt, sgt_dst->nents, GFP_KERNEL);
+		if (ret) {
+			DRM_ERROR("failed to allocate sgt, %d\n", ret);
+			kfree(sgt);
+			return ERR_PTR(ret);
+		}
+		sg_dst = sgt->sgl;
+		for_each_sg(sgt_dst->sgl, sg, sgt_dst->orig_nents, i) {
+			sg_set_page(sg_dst, sg_page(sg), sg->length, sg->offset);
+			sg_dst=sg_next(sg_dst);
+		}
+
 	} else {
 		if (syna_obj->phyaddr == 0)
 			return ERR_PTR(-EINVAL);
@@ -176,36 +200,30 @@ struct drm_gem_object *syna_gem_prime_import_sg_table(struct drm_device *dev,
 {
 	struct syna_gem_object *syna_obj;
 	struct scatterlist *sg;
-	phys_addr_t phyaddr;
 	int i;
 	struct page;
-	int pageCount = 0;
 	ssize_t size = 0;
 	struct drm_gem_object *obj;
 
-	for_each_sg(sgt->sgl, sg, sgt->orig_nents, i) {
-		phyaddr = sg_phys(sg);
-		size += sg->length;
-		pageCount++;
-		DRM_DEBUG_PRIME("importing sg table: page:%d phyaddr:0x%lx size:%d\n",
-			         pageCount, phyaddr, sg->length);
+	for_each_sg(sgt->sgl, sg, sgt->nents, i) {
+		size += sg_dma_len(sg);
+		DRM_DEBUG_PRIME("importing sg table: page:%d phyaddr:0x%llx size:%d\n",
+			         i, sg_dma_address(sg), sg_dma_len(sg));
 	}
 
 	syna_obj = kzalloc(sizeof(*syna_obj), GFP_KERNEL);
+	if (!syna_obj)
+		return ERR_PTR(-ENOMEM);
+
 	obj = &syna_obj->base;
 	obj->funcs = &syna_gem_object_funcs;
 	drm_gem_private_object_init(dev, obj, size);
 
 	syna_obj->sgt = sgt;
-
-	syna_obj->dma_attrs = DMA_ATTR_WRITE_COMBINE|DMA_ATTR_NO_KERNEL_MAPPING;
 	syna_obj->dma_buf = attach->dmabuf;
-	if (IS_ERR(syna_obj->dma_buf)) {
-		DRM_ERROR("%s %d  no dmabuf present in attach !\n", __func__, __LINE__);
-		goto err_synaobj_free;
-	}
+	syna_obj->shm_handle.handle = 0;
 
-	if (dma_buf_begin_cpu_access(syna_obj->dma_buf, DMA_FROM_DEVICE) != 0) {
+	if (dma_buf_begin_cpu_access(syna_obj->dma_buf, DMA_BIDIRECTIONAL) != 0) {
 		DRM_ERROR("%s:%d dma_buf_begin_cpu_access fail\n",
 				__func__, __LINE__);
 		goto err_synaobj_free;
@@ -217,15 +235,11 @@ struct drm_gem_object *syna_gem_prime_import_sg_table(struct drm_device *dev,
 		goto err_cpuacc_rel;
 	}
 
-	syna_obj->shm_handle.handle = 0;
-	if (pageCount == 1) {
-		syna_obj->phyaddr = phyaddr;
-	}
-
+	DRM_DEBUG_PRIME("Importing external dmabuf (%p) as gemobject\n", attach->dmabuf);
 	return &syna_obj->base;
 
 err_cpuacc_rel:
-	dma_buf_end_cpu_access(syna_obj->dma_buf, DMA_FROM_DEVICE);
+	dma_buf_end_cpu_access(syna_obj->dma_buf, DMA_BIDIRECTIONAL);
 err_synaobj_free:
 	kfree(syna_obj);
 	return ERR_PTR(-ENOMEM);
@@ -236,7 +250,11 @@ static int syna_gem_alloc_buf(struct drm_device *dev, struct syna_gem_object *sy
 	struct drm_gem_object *obj = &syna_obj->base;
 	struct syna_drm_private *dev_priv = dev->dev_private;
 	int ret;
-
+#ifndef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
+	VPP_MEM_TYPE mem_type = VPP_MEM_TYPE_SYS_CUST;
+#else
+	VPP_MEM_TYPE mem_type = VPP_MEM_TYPE_DMA;
+#endif
 	if (!obj) {
 		DRM_ERROR("%s %d  obj is NULL!!\n", __func__, __LINE__);
 		return -EINVAL;
@@ -248,18 +266,19 @@ static int syna_gem_alloc_buf(struct drm_device *dev, struct syna_gem_object *sy
 		syna_obj->dma_attrs |= DMA_ATTR_NO_KERNEL_MAPPING;
 
 	syna_obj->shm_handle.size = obj->size;
-	ret = VPP_MEM_AllocateMemory(dev_priv->mem_list, VPP_MEM_TYPE_DMA,
+	syna_obj->mem_type = mem_type;
+	ret = VPP_MEM_AllocateMemory(dev_priv->mem_list, syna_obj->mem_type,
 				&syna_obj->shm_handle, 0);
-	if (ret != 0) {
+	if (ret) {
 		DRM_ERROR("%s %d  gem alloc failed!\n", __func__, __LINE__);
 		return -ENOMEM;
 	}
-
-	syna_obj->phyaddr = (phys_addr_t)syna_obj->shm_handle.p_addr;
+	syna_obj->phyaddr = (syna_obj->mem_type == VPP_MEM_TYPE_DMA) ?
+			    (phys_addr_t)syna_obj->shm_handle.p_addr : 0;
 	syna_obj->kernel_vir_addr = syna_obj->shm_handle.k_addr;
 
-	DRM_DEBUG_PRIME("Alloc memory for (%d) %lx\n", current->pid,
-			syna_obj->phyaddr);
+	DRM_DEBUG_PRIME("Alloc memory for (%d) %lx dmabuf:%p, type:%d \n",
+		        current->pid, syna_obj->phyaddr, obj->dma_buf, syna_obj->mem_type);
 
 	return 0;
 }
@@ -340,15 +359,8 @@ int syna_drm_gem_object_mmap(struct drm_gem_object *obj,
 		struct vm_area_struct *vma)
 {
 	int ret;
-	int i;
 	size_t size;
-	size_t map_size = 0;
-	phys_addr_t phyaddr;
-	size_t page_offset = 0;
-	struct scatterlist *sg;
-	unsigned long   vm_start;
-	unsigned long   vm_pgoff;
-
+	struct dma_buf *gem_dmabuf;
 	struct syna_gem_object *syna_obj = to_syna_obj(obj);
 
 	if (!syna_obj) {
@@ -357,41 +369,11 @@ int syna_drm_gem_object_mmap(struct drm_gem_object *obj,
 	}
 	vma->vm_flags &= ~VM_PFNMAP;
 
-	if (syna_obj->sgt) {
-		/* gem buffer imported from external object, could be scattered */
-		vm_start = vma->vm_start;
-		vm_pgoff = vma->vm_pgoff;
-		for_each_sg(syna_obj->sgt->sgl, sg, syna_obj->sgt->orig_nents, i) {
-			phyaddr = sg_phys(sg);
-			size += sg->length;
-			if ((vm_pgoff >= page_offset) && (vm_pgoff <= size/PAGE_SIZE)) {
-				if ((vma->vm_end - vm_start) < (size-(page_offset*PAGE_SIZE))) {
-					map_size = vma->vm_end - vm_start;
-				} else {
-					map_size = sg->length;
-				}
-				ret = remap_pfn_range(vma,
-						vm_start,
-						(phyaddr >> PAGE_SHIFT) + (vm_pgoff-page_offset),
-						map_size, vma->vm_page_prot);
-				if (ret) {
-					DRM_ERROR("%s:%d Map fail\n", __func__, __LINE__);
-					return -EAGAIN;
-				}
-				DRM_DEBUG_PRIME("mapping addr 0x%lx (%ld bytes) at virtual 0x%lx\n",
-						(phyaddr >> PAGE_SHIFT)+(vm_pgoff-page_offset),
-						map_size, vm_start);
+	gem_dmabuf = syna_obj->dma_buf ? syna_obj->dma_buf :
+		     (syna_obj->shm_handle.handle ? syna_obj->shm_handle.handle : NULL);
 
-				vm_start += map_size;
-				vm_pgoff += map_size/PAGE_SIZE;
-				if (vm_start >= vma->vm_end) {
-					DRM_DEBUG_PRIME("%ld bytes mapped to 0x%lx\n",
-							size, vma->vm_start);
-					break;
-				}
-			}
-			page_offset += sg->length/PAGE_SIZE;
-		}
+	if (gem_dmabuf) {
+		ret = dma_buf_mmap(gem_dmabuf, vma, 0);
 	} else {
 		size = vma->vm_end - vma->vm_start;
 

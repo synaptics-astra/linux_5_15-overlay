@@ -10,6 +10,7 @@
 
 static struct dma_heap *dmabuf_dma_heap;
 static struct dma_heap *dmabuf_nc_dma_heap;
+static struct dma_heap *dmabuf_syscust_dma_heap;
 
 void VPP_DMABUF_FreeMemory(VPP_MEM *shm_handle);
 
@@ -41,7 +42,7 @@ static int Dmabuf_AllocateMemory(struct dma_heap *heap, VPP_MEM *heap_shm, struc
 	}
 
 	heap_shm->attach = dma_buf_attach(heap_shm->handle, dev);
-	if (heap_shm->attach == NULL) {
+	if (IS_ERR(heap_shm->attach)) {
 		dma_heap_buffer_free(heap_shm->handle);
 		return VPP_MEM_ERROR_TYPE_ENOMEM;
 	}
@@ -93,6 +94,11 @@ static int VPP_DMABUF_InitMem_NonCached(int index)
 	return Dmabuf_GetDmaBufByName("NonSecure-NC", &dmabuf_nc_dma_heap);
 }
 
+static int VPP_DMABUF_InitMem_SysCust(int index)
+{
+        return Dmabuf_GetDmaBufByName("system_cust", &dmabuf_syscust_dma_heap);
+}
+
 /* DMABUF MEMORY Public APIs */
 int VPP_DMABUF_IsReady(void)
 {
@@ -114,6 +120,8 @@ int VPP_DMABUF_AllocMem(VPP_MEM_NODE *shm_node, VPP_MEM *shm_handle, gfp_t flags
 		dmabuf_heap = dmabuf_dma_heap;
 	} else if (shm_node->shm_type == VPP_MEM_TYPE_NS_NC) {
 		dmabuf_heap = dmabuf_nc_dma_heap;
+	} else if (shm_node->shm_type == VPP_MEM_TYPE_SYS_CUST) {
+		dmabuf_heap = dmabuf_syscust_dma_heap;
 	} else {
 		pr_err("%s: FAILED - Invalid shm type ..!!!\n", __func__);
 		return VPP_MEM_ERROR_TYPE_ENOMEM;
@@ -135,6 +143,12 @@ int VPP_DMABUF_InitMemory(VPP_MEM_LIST *shm_list)
 	ret = VPP_DMABUF_InitMem_NonCached(0);
 	if (ret != VPP_MEM_ERROR_TYPE_OK) {
 		pr_err("%s: VPP_DMABUF_InitMem_NonCached FAILED ..!!!\n", __func__);
+		return ret;
+	}
+
+	ret = VPP_DMABUF_InitMem_SysCust(0);
+	if (ret != VPP_MEM_ERROR_TYPE_OK) {
+		pr_err("%s: VPP_DMABUF_InitMem_SysCust FAILED ..!!!\n", __func__);
 		return ret;
 	}
 

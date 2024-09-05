@@ -19,7 +19,14 @@
 #include "syna_drm_priv.h"
 #include "syna_vpp_config.h"
 
-#define VPP_GET_MTR_STRIDE(mtrcfg2) (((mtrcfg2 >> 4) & 0x3FFFFF) << (6 + 2))
+#define VPP_MTRMMU_STRIDE_SHIFT    4
+#define VPP_MTRMMU_STRIDE_MASK     0x3FFFFF
+#define VPP_MTRMMU_EN_MASK         0x02
+#define VPP_MTRMMU_PM_BIT_POSITION 27
+#define VPP_1K_SIZE                1024
+#define VPP_ALIGN_PAGE_SIZE        (VPP_MTRMMU_STRIDE_SHIFT * VPP_1K_SIZE * VPP_1K_SIZE)
+
+#define VPP_GET_MTR_STRIDE(mtrcfg2) (((mtrcfg2 >> VPP_MTRMMU_STRIDE_SHIFT) & VPP_MTRMMU_STRIDE_MASK) << (6 + 2))
 #define DEFAULT_DEVICE_ROTATION 0
 #define MAX_VBUF_INFO 10
 #define MAX_ROTATE_BUFFER 3
@@ -172,7 +179,7 @@ static VOID convert_frame_info(VPP_VBUF *pVppBuf, UINT32 srcfmt, INT32 x,
 		pVppBuf->m_buf_stride_UV = width;
 		pVppBuf->m_buf_size = (height * pVppBuf->m_buf_stride * 3) / 2;
 		pVppBuf->m_bits_per_pixel = 8;
-    } else if (srcfmt == SRCFMT_YUV422) {
+	} else if (srcfmt == SRCFMT_YUV422) {
 		pVppBuf->m_bytes_per_pixel = 2;
 		pVppBuf->m_order = ORDER_UYVY;
 		pVppBuf->m_buf_stride = width * pVppBuf->m_bytes_per_pixel;
@@ -506,15 +513,16 @@ void syna_vpp_reset_buffers(struct syna_gem_object *syna_obj)
 	DRM_DEBUG_DRIVER("Reset buffers\n");
 
 	//No action, if buffer address is not valid
-	if (!syna_obj->phyaddr)
+	if (!syna_obj->phyaddr && !syna_obj->ptaddr)
 		return;
 
 	for (i = 0; i < MAX_NUM_PLANES; i++) {
-		if (last_addr[i] == syna_obj->phyaddr) {
+		if (last_addr[i] && ((last_addr[i] == syna_obj->phyaddr) ||
+			(last_addr[i] == syna_obj->ptaddr))) {
 			syna_push_buildin_frame(i);
 			last_addr[i] = (phys_addr_t)NULL;
-			DRM_DEBUG_DRIVER("plane-%d, buffer released/reset-%lx\n", i,
-								syna_obj->phyaddr);
+			DRM_DEBUG_DRIVER("plane-%d, buffer released/reset-%lx/%lx\n", i,
+								syna_obj->phyaddr, syna_obj->ptaddr);
 			break;
 		}
 	}
@@ -548,14 +556,17 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 #endif
 	int VPP_video_format = 0;
 	int VPP_mmu_enabled = 0;
-	struct bm_pt_param pt_param;
-	struct dma_buf *dma_buf;
+	int VPP_mmu_imported = 0;
 	VDEC_META_INFO kernel_vir_meta_addr = {0};
 	struct berlin_meta *bm_meta_y = NULL, *bm_meta_uv = NULL;
 	VPP_VBUF *curr_vpp_vbuf;
 	VBUF_INFO *curr_disp_desc;
 	int ret;
 	static u32 frame_count;
+#ifndef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
+	struct bm_fb_param fb_param = { 0, };
+#endif
+	struct bm_pt_param pt_param = { 0, };
 
 	syna_obj = (struct syna_gem_object *)(syna_fb->obj[0]);
 	pitch = fb->pitches[0];
@@ -678,27 +689,60 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 		return;
 	}
 
-	if (last_addr[plane] != syna_obj->phyaddr) {
-		last_addr[plane] = syna_obj->phyaddr;
-	} else {
-		DRM_DEBUG_DRIVER("Push the same frame to plane-%d\n", plane);
-	}
-
 	/*Have rotate, get a convert target buffer */
 	disp_phyaddr = syna_obj->phyaddr;
 
-
-	dma_buf = syna_obj->dma_buf ? syna_obj->dma_buf : syna_obj->shm_handle.handle;
 	//Get the bm_pt_param & berlin_meta details from dma_buf
-	ret = syna_vpp_get_bm_details(dma_buf, &pt_param, &bm_meta_y);
-	if (!ret) {
-		disp_phyaddr = (dma_addr_t) pt_param.phy_addr;
-		VPP_mmu_enabled = 1;
-		if (bm_meta_y)
-			memcpy(&kernel_vir_meta_addr.uiLumaMtrrCfg[0],
-				&bm_meta_y->mtrr.mtrcfg[0],
-				sizeof(kernel_vir_meta_addr.uiLumaMtrrCfg));
+	if (syna_obj->dma_buf) {
+		/* dmabuf imported*/
+		ret = syna_vpp_get_bm_details(syna_obj->dma_buf, &pt_param, &bm_meta_y);
+		if (!ret) {
+			DRM_DEBUG_DRIVER("imported dmabuf is iommu enabled\n");
+			disp_phyaddr = (dma_addr_t) pt_param.phy_addr;
+			VPP_mmu_imported = 1;
+			if (bm_meta_y)
+				memcpy(&kernel_vir_meta_addr.uiLumaMtrrCfg[0],
+						&bm_meta_y->mtrr.mtrcfg[0],
+						sizeof(kernel_vir_meta_addr.uiLumaMtrrCfg));
+		}
 	}
+#ifndef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
+	else if (syna_obj->shm_handle.handle) {
+		/* dmabuf created locally*/
+		if (!syna_obj->ptaddr) {
+			if (syna_obj_uv && (syna_obj_uv->shm_handle.handle == syna_obj->shm_handle.handle)) {
+				DRM_DEBUG_DRIVER("creating page table for Y/UV packed in single buffer\n");
+				fb_param.fb_type = SHM_MMU_UV_ALIGN;
+				fb_param.uva_param.y_size = fb->offsets[1];
+			} else {
+				fb_param.fb_type = SHM_MMU_GENERIC;
+			}
+			ret = bm_create_pt(syna_obj->shm_handle.handle, 0, &fb_param, &pt_param);
+			if (ret) {
+				DRM_ERROR("Could not create page table\n");
+				return;
+			}
+			disp_phyaddr = (dma_addr_t) pt_param.phy_addr;
+			syna_obj->ptaddr = disp_phyaddr;
+		}
+		disp_phyaddr = syna_obj->ptaddr;
+		VPP_mmu_enabled = 1;
+	}
+#endif
+	if (syna_obj->phyaddr) {
+		if (last_addr[plane] != syna_obj->phyaddr) {
+			last_addr[plane] = syna_obj->phyaddr;
+		} else {
+			DRM_DEBUG_DRIVER("Push the same frame to plane-%d\n", plane);
+		}
+	} else {
+		if (last_addr[plane] != syna_obj->ptaddr) {
+			last_addr[plane] = syna_obj->ptaddr;
+		} else {
+			DRM_DEBUG_DRIVER("Push the same iommu frame to plane-%d\n", plane);
+		}
+	}
+
 
 	if (syna_obj_uv)
 		disp_phyaddr_uv = syna_obj_uv->phyaddr;
@@ -708,23 +752,44 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 	 * User space specifies 'x' and 'y' and this is used to tell the display
 	 * to scan out from part way through a buffer.
 	 */
+#ifdef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
 	disp_phyaddr += ((posy * pitch) + (posx * fb_cpp));
 	disp_phyaddr += fb->offsets[0];
-	if (syna_obj_uv) {
-		dma_buf = syna_obj_uv->dma_buf ?
-				syna_obj_uv->dma_buf : syna_obj_uv->shm_handle.handle;
-		//Get the bm_pt_param & berlin_meta details from dma_buf
-		ret = syna_vpp_get_bm_details(dma_buf, &pt_param, &bm_meta_uv);
-		if (!ret) {
-			disp_phyaddr_uv = (dma_addr_t) pt_param.phy_addr;
-			if (bm_meta_uv)
-				memcpy(&kernel_vir_meta_addr.uiChromaMtrrCfg[0],
-					&bm_meta_uv->mtrr.mtrcfg[0],
-					sizeof(kernel_vir_meta_addr.uiChromaMtrrCfg));
-		}
+#endif
 
-		disp_phyaddr_uv += ((posy * pitch_uv) + (posx * fb_cpp_uv));
+	if (syna_obj_uv) {
+		if (syna_obj_uv->dma_buf) {
+			//Get the bm_pt_param & berlin_meta details from dma_buf
+			ret = syna_vpp_get_bm_details(syna_obj_uv->dma_buf, &pt_param, &bm_meta_uv);
+			if (!ret) {
+				disp_phyaddr_uv = (dma_addr_t) pt_param.phy_addr;
+				if (bm_meta_uv)
+					memcpy(&kernel_vir_meta_addr.uiChromaMtrrCfg[0],
+							&bm_meta_uv->mtrr.mtrcfg[0],
+							sizeof(kernel_vir_meta_addr.uiChromaMtrrCfg));
+			}
+		}
+#ifndef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
+		else if (syna_obj_uv->shm_handle.handle) {
+			if (syna_obj_uv->shm_handle.handle == syna_obj->shm_handle.handle) {
+				DRM_DEBUG_DRIVER("Y/UV packed in same buffer, check if its 4K aligned\n");
+				disp_phyaddr_uv = disp_phyaddr +  ALIGN(fb->offsets[1], VPP_ALIGN_PAGE_SIZE)/VPP_1K_SIZE;
+			} else {
+				fb_param.fb_type = SHM_MMU_GENERIC;
+				ret = bm_create_pt(syna_obj_uv->shm_handle.handle, 0, &fb_param, &pt_param);
+				if (ret) {
+					DRM_ERROR("Could not create page table\n");
+					return;
+				}
+				disp_phyaddr_uv = (dma_addr_t) pt_param.phy_addr;
+				if(fb->offsets[1])
+					DRM_ERROR("offset into buffer unsupported for iommu enabled frame\n\n");
+			}
+		}
+#else
 		disp_phyaddr_uv += fb->offsets[1];
+		disp_phyaddr_uv += ((posy * pitch_uv) + (posx * fb_cpp_uv));
+#endif
 	}
 
 	kernel_vir_src_addr = syna_obj->kernel_vir_addr;
@@ -760,10 +825,12 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 	} else
 #endif
 	{
+		DRM_DEBUG_DRIVER("Setting up bufinfo with VPP_Format 0x%x, w:%d h:%d phyaddr Y:UV 0x%lx 0x%lx order:0x%x\n",
+				VPP_Format, width, height, disp_phyaddr, disp_phyaddr_uv, order);
 		convert_frame_info(curr_vpp_vbuf, VPP_Format, 0, 0,
 				   width, height, (ARCH_PTR_TYPE)disp_phyaddr, disp_phyaddr_uv);
 		curr_vpp_vbuf->m_order = order;
-		if (VPP_mmu_enabled) {
+		if (VPP_mmu_imported) {
 			if (bm_meta_y || bm_meta_uv) {
 				//bit 0 - MTR on/off, bit 1 - MMU on/off
 				curr_vpp_vbuf->m_is_compressed = bm_meta_y->mtrr.mtr_flags;
@@ -779,9 +846,19 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 			} else {
 				DRM_ERROR("meta data not found for MMU frame, plane-%d\n", plane);
 			}
+		} else if (VPP_mmu_enabled) {
+			curr_vpp_vbuf->m_is_compressed = VPP_MTRMMU_EN_MASK;
+			curr_vpp_vbuf->m_buf_stride = curr_vpp_vbuf->m_buf_stride * VPP_MTRMMU_STRIDE_SHIFT;
+			curr_vpp_vbuf->m_buf_stride_UV = curr_vpp_vbuf->m_buf_stride_UV * VPP_MTRMMU_STRIDE_SHIFT;
+
+			kernel_vir_meta_addr.uiLumaMtrrCfg[2] = 1 << VPP_MTRMMU_PM_BIT_POSITION;
+			kernel_vir_meta_addr.uiLumaMtrrCfg[3] = 1;
+			convert_mtr_info(&curr_vpp_vbuf->m_mtr_buf_desc_Y,
+					&kernel_vir_meta_addr.uiLumaMtrrCfg[0]);
+			convert_mtr_info(&curr_vpp_vbuf->m_mtr_buf_desc_UV,
+					&kernel_vir_meta_addr.uiLumaMtrrCfg[0]);
 		}
 	}
-
 #ifndef CONFIG_SYNA_DRM_DISABLE_ROTATION
 	if (in_use_device_rotate[plane] != device_rotate) {
 		DRM_DEBUG_DRIVER

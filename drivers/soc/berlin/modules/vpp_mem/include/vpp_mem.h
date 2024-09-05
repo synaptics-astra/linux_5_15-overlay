@@ -21,6 +21,8 @@ typedef enum __VPP_MEM_TYPE__ {
 	VPP_MEM_TYPE_DMA = VPP_MEM_TYPE_FIRST,
 	/*NonSecure-NonCached*/
 	VPP_MEM_TYPE_NS_NC,
+	/*System cust*/
+	VPP_MEM_TYPE_SYS_CUST,
 	VPP_MEM_TYPE_MAX
 } VPP_MEM_TYPE;
 
