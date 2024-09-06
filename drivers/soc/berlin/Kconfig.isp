@@ -50,4 +50,10 @@ config SYNA_ISP_DMA_HEAP
 	help
 		isp dma heap
 
+config SYNA_ISP_DEWARP
+	tristate "Support for ISP Dewarp component"
+	depends on VIDEO_DEV && VIDEO_V4L2 && SYNA_ISP
+	help
+		isp dewarp driver
+
 endif
