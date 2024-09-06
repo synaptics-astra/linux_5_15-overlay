@@ -29,5 +29,5 @@
 				enable-gpios = <&expander2 0 0>, <&expander1 7 0>;
 			};
 		};
-    	};
+	};
 };

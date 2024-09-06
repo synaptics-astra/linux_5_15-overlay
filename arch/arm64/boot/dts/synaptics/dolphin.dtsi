@@ -1220,6 +1220,12 @@
 			};
 		};
 
+		isp_dewarp_subdev: isp_dewarp_subdev{
+			id = <0>;
+			status = "disabled";
+			compatible = "syna,dolphin-dewarp";
+		};
+
 		cec: cec@f7fe1000 {
 			compatible = "syna,berlin-cec";
 			interrupt-parent = <&sic>;
