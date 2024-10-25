@@ -1,58 +1,59 @@
 /****************************************************************************
- *
- * The MIT License (MIT)
- *
- * Copyright (c) 2023 VeriSilicon Holdings Co., Ltd.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
- * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
- * DEALINGS IN THE SOFTWARE.
- *
- *****************************************************************************
- *
- * The GPL License (GPL)
- *
- * Copyright (c) 2023 VeriSilicon Holdings Co., Ltd.
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * as published by the Free Software Foundation; either version 2
- * of the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program;
- *
- *****************************************************************************
- *
- * Note: This software is released under dual MIT and GPL licenses. A
- * recipient may use this file under the terms of either the MIT license or
- * GPL License. If you wish to use only one license not the other, you can
- * indicate your decision by deleting one of the above license notices in your
- * version of this file.
- *
- *****************************************************************************/
+*
+*    The MIT License (MIT)
+*
+*    Copyright (c) 2014 - 2024 Vivante Corporation
+*
+*    Permission is hereby granted, free of charge, to any person obtaining a
+*    copy of this software and associated documentation files (the "Software"),
+*    to deal in the Software without restriction, including without limitation
+*    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+*    and/or sell copies of the Software, and to permit persons to whom the
+*    Software is furnished to do so, subject to the following conditions:
+*
+*    The above copyright notice and this permission notice shall be included in
+*    all copies or substantial portions of the Software.
+*
+*    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+*    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+*    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+*    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+*    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+*    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+*    DEALINGS IN THE SOFTWARE.
+*
+*****************************************************************************
+*
+*    The GPL License (GPL)
+*
+*    Copyright (C) 2014 - 2024 Vivante Corporation
+*
+*    This program is free software; you can redistribute it and/or
+*    modify it under the terms of the GNU General Public License
+*    as published by the Free Software Foundation; either version 2
+*    of the License, or (at your option) any later version.
+*
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*    GNU General Public License for more details.
+*
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not, write to the Free Software Foundation,
+*    Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+*
+*****************************************************************************
+*
+*    Note: This software is released under dual MIT and GPL licenses. A
+*    recipient may use this file under the terms of either the MIT license or
+*    GPL License. If you wish to use only one license not the other, you can
+*    indicate your decision by deleting one of the above license notices in your
+*    version of this file.
+*
+*****************************************************************************/
+
 
 #include <linux/module.h>
-#include <linux/of.h>
 #include <linux/mod_devicetable.h>
 #include <linux/platform_device.h>
 #include <linux/miscdevice.h>
@@ -66,6 +67,9 @@
 #include <linux/mm.h>
 #include <linux/dmaengine.h>
 #include <linux/dma-mapping.h>
+#ifdef DOLPHIN
+#include <linux/of.h>
+#endif
 
 #include "vvcam_vb_driver.h"
 #include "vvcam_vb.h"
@@ -74,7 +78,11 @@
 #include "vvcam_cma.h"
 #include "vvcam_vb_procfs.h"
 
+#ifdef DOLPHIN
 static int enable_cma = 1;
+#else
+static int enable_cma;
+#endif
 
 static int vvcam_vb_alloc(struct file *file, vvcam_vb_t *vb_mem)
 {
@@ -239,9 +247,9 @@ int vvcam_vb_mmap(struct file *file, struct vm_area_struct *vma)
 
 static struct file_operations vvcam_vb_fops = {
     .owner          = THIS_MODULE,
-	.open           = vvcam_vb_open,
-	.release        = vvcam_vb_release,
-	.unlocked_ioctl = vvcam_vb_ioctl,
+    .open           = vvcam_vb_open,
+    .release        = vvcam_vb_release,
+    .unlocked_ioctl = vvcam_vb_ioctl,
     .mmap           = vvcam_vb_mmap,
 };
 
@@ -320,9 +328,10 @@ static int vvcam_vb_probe(struct platform_device *pdev)
         }
     }
 
+#ifdef DOLPHIN
     fwnode_property_read_u32(of_fwnode_handle(pdev->dev.of_node),
-			"id", &vb_dev->id);
-
+            "id", &vb_dev->id);
+#endif
     mutex_init(&vb_dev->mlock);
     vb_dev->dev = &pdev->dev;
     platform_set_drvdata(pdev, vb_dev);
@@ -361,18 +370,23 @@ static int vvcam_vb_remove(struct platform_device *pdev)
 }
 
 static const struct of_device_id vvcam_vb_of_match[] = {
-	{.compatible = "verislicon,vb",},
-	{ /* sentinel */ },
+    //TODO review string
+#ifdef DOLPHIN
+    {.compatible = "verislicon,vb",},
+#else
+    {.compatible = "verisilicon,vb",},
+#endif
+    { /* sentinel */ },
 };
 
 static struct platform_driver vvcam_vb_driver = {
-	.probe  = vvcam_vb_probe,
-	.remove = vvcam_vb_remove,
-	.driver = {
-		.name           = VVCAM_VB_NAME,
-		.owner          = THIS_MODULE,
+    .probe  = vvcam_vb_probe,
+    .remove = vvcam_vb_remove,
+    .driver = {
+        .name           = VVCAM_VB_NAME,
+        .owner          = THIS_MODULE,
         .of_match_table = vvcam_vb_of_match,
-	}
+    }
 };
 
 static int __init vvcam_vb_init_module(void)
@@ -388,11 +402,12 @@ static int __init vvcam_vb_init_module(void)
 #ifdef VVCAM_PLATFORM_REGISTER
     ret = vvcam_vb_platform_device_register();
     if (ret) {
-		platform_driver_unregister(&vvcam_vb_driver);
-		printk(KERN_ERR "Failed to register vvcam vb platform devices\n");
-		return ret;
-	}
+        platform_driver_unregister(&vvcam_vb_driver);
+        printk(KERN_ERR "Failed to register vvcam vb platform devices\n");
+        return ret;
+    }
 #endif
+
     return ret;
 }
 

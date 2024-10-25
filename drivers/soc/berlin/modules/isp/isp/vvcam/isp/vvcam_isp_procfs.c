@@ -1,55 +1,57 @@
 /****************************************************************************
- *
- * The MIT License (MIT)
- *
- * Copyright (c) 2023 VeriSilicon Holdings Co., Ltd.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
- * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
- * DEALINGS IN THE SOFTWARE.
- *
- *****************************************************************************
- *
- * The GPL License (GPL)
- *
- * Copyright (c) 2023 VeriSilicon Holdings Co., Ltd.
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * as published by the Free Software Foundation; either version 2
- * of the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program;
- *
- *****************************************************************************
- *
- * Note: This software is released under dual MIT and GPL licenses. A
- * recipient may use this file under the terms of either the MIT license or
- * GPL License. If you wish to use only one license not the other, you can
- * indicate your decision by deleting one of the above license notices in your
- * version of this file.
- *
- *****************************************************************************/
+*
+*    The MIT License (MIT)
+*
+*    Copyright (c) 2014 - 2024 Vivante Corporation
+*
+*    Permission is hereby granted, free of charge, to any person obtaining a
+*    copy of this software and associated documentation files (the "Software"),
+*    to deal in the Software without restriction, including without limitation
+*    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+*    and/or sell copies of the Software, and to permit persons to whom the
+*    Software is furnished to do so, subject to the following conditions:
+*
+*    The above copyright notice and this permission notice shall be included in
+*    all copies or substantial portions of the Software.
+*
+*    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+*    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+*    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+*    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+*    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+*    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+*    DEALINGS IN THE SOFTWARE.
+*
+*****************************************************************************
+*
+*    The GPL License (GPL)
+*
+*    Copyright (C) 2014 - 2024 Vivante Corporation
+*
+*    This program is free software; you can redistribute it and/or
+*    modify it under the terms of the GNU General Public License
+*    as published by the Free Software Foundation; either version 2
+*    of the License, or (at your option) any later version.
+*
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*    GNU General Public License for more details.
+*
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not, write to the Free Software Foundation,
+*    Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+*
+*****************************************************************************
+*
+*    Note: This software is released under dual MIT and GPL licenses. A
+*    recipient may use this file under the terms of either the MIT license or
+*    GPL License. If you wish to use only one license not the other, you can
+*    indicate your decision by deleting one of the above license notices in your
+*    version of this file.
+*
+*****************************************************************************/
+
 
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
@@ -271,13 +273,13 @@ static void release_cmd_list(struct list_head *cmd_list)
 
 static int vvcam_isp_procfs_info_show(struct seq_file *sfile, void *offset)
 {
-	struct vvcam_isp_procfs *isp_proc;
+    struct vvcam_isp_procfs *isp_proc;
     struct vvcam_isp_dev *isp_dev;
     struct vvcam_isp_status *status;
     struct rw_cmd *cmd = NULL;
     uint8_t i = 0;
 
-	isp_proc = (struct vvcam_isp_procfs *) sfile->private;
+    isp_proc = (struct vvcam_isp_procfs *) sfile->private;
 
     mutex_lock(&isp_proc->lock);
     isp_dev = isp_proc->isp_dev;
@@ -360,15 +362,15 @@ static int vvcam_isp_procfs_info_show(struct seq_file *sfile, void *offset)
     }
     mutex_unlock(&isp_proc->lock);
 
-	return 0;
+    return 0;
 }
 
 static int vvcam_isp_procfs_open(struct inode *inode, struct file *file)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 17, 0)
-	return single_open(file, vvcam_isp_procfs_info_show, PDE_DATA(inode));
+    return single_open(file, vvcam_isp_procfs_info_show, PDE_DATA(inode));
 #else
-	return single_open(file, vvcam_isp_procfs_info_show, pde_data(inode));
+    return single_open(file, vvcam_isp_procfs_info_show, pde_data(inode));
 #endif
 }
 
@@ -532,16 +534,16 @@ static int32_t vvcam_isp_proc_process(struct seq_file *sfile,
 }
 
 static ssize_t vvcam_isp_procfs_write(struct file *file,
-		const char __user *buffer, size_t count, loff_t *ppos)
+    const char __user *buffer, size_t count, loff_t *ppos)
 {
     struct vvcam_isp_procfs *isp_proc;
     struct seq_file *sfile;
     char *str_buf;
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 17, 0)
-	isp_proc = (struct vvcam_isp_procfs *) PDE_DATA(file_inode(file));
+    isp_proc = (struct vvcam_isp_procfs *) PDE_DATA(file_inode(file));
 #else
-	isp_proc = (struct vvcam_isp_procfs *) pde_data(file_inode(file));
+    isp_proc = (struct vvcam_isp_procfs *) pde_data(file_inode(file));
 #endif
     sfile = file->private_data;
 
@@ -575,11 +577,11 @@ static const struct file_operations vvcam_isp_procfs_ops = {
 };
 #else
 static const struct proc_ops vvcam_isp_procfs_ops = {
-	.proc_open = vvcam_isp_procfs_open,
-	.proc_release = seq_release,
-	.proc_read = seq_read,
-	.proc_write = vvcam_isp_procfs_write,
-	.proc_lseek = seq_lseek,
+    .proc_open = vvcam_isp_procfs_open,
+    .proc_release = seq_release,
+    .proc_read = seq_read,
+    .proc_write = vvcam_isp_procfs_write,
+    .proc_lseek = seq_lseek,
 };
 #endif
 
@@ -636,8 +638,10 @@ static int find_proc_dir_by_name(const char *root,
     pfile = filp_open(root, O_RDONLY | O_DIRECTORY, 0);
     if (pfile->f_op->iterate_shared) {
         ret = pfile->f_op->iterate_shared(pfile, &fc.ctx);
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(6, 2, 0)
     } else {
         ret = pfile->f_op->iterate(pfile, &fc.ctx);
+#endif
     }
 
     if (ret == 0) {
@@ -686,7 +690,7 @@ int vvcam_isp_procfs_register(struct vvcam_isp_dev *isp_dev, unsigned long *pde)
 
     INIT_LIST_HEAD(&isp_proc->status.cmd_list);
     mutex_init(&(isp_proc->lock));
-	return 0;
+    return 0;
 }
 
 void vvcam_isp_procfs_unregister(unsigned long pde)

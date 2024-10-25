@@ -1,55 +1,57 @@
 /****************************************************************************
- *
- * The MIT License (MIT)
- *
- * Copyright (c) 2023 VeriSilicon Holdings Co., Ltd.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a
- * copy of this software and associated documentation files (the "Software"),
- * to deal in the Software without restriction, including without limitation
- * the rights to use, copy, modify, merge, publish, distribute, sublicense,
- * and/or sell copies of the Software, and to permit persons to whom the
- * Software is furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
- * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
- * DEALINGS IN THE SOFTWARE.
- *
- *****************************************************************************
- *
- * The GPL License (GPL)
- *
- * Copyright (c) 2023 VeriSilicon Holdings Co., Ltd.
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * as published by the Free Software Foundation; either version 2
- * of the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program;
- *
- *****************************************************************************
- *
- * Note: This software is released under dual MIT and GPL licenses. A
- * recipient may use this file under the terms of either the MIT license or
- * GPL License. If you wish to use only one license not the other, you can
- * indicate your decision by deleting one of the above license notices in your
- * version of this file.
- *
- *****************************************************************************/
+*
+*    The MIT License (MIT)
+*
+*    Copyright (c) 2014 - 2024 Vivante Corporation
+*
+*    Permission is hereby granted, free of charge, to any person obtaining a
+*    copy of this software and associated documentation files (the "Software"),
+*    to deal in the Software without restriction, including without limitation
+*    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+*    and/or sell copies of the Software, and to permit persons to whom the
+*    Software is furnished to do so, subject to the following conditions:
+*
+*    The above copyright notice and this permission notice shall be included in
+*    all copies or substantial portions of the Software.
+*
+*    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+*    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+*    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+*    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+*    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+*    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+*    DEALINGS IN THE SOFTWARE.
+*
+*****************************************************************************
+*
+*    The GPL License (GPL)
+*
+*    Copyright (C) 2014 - 2024 Vivante Corporation
+*
+*    This program is free software; you can redistribute it and/or
+*    modify it under the terms of the GNU General Public License
+*    as published by the Free Software Foundation; either version 2
+*    of the License, or (at your option) any later version.
+*
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*    GNU General Public License for more details.
+*
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not, write to the Free Software Foundation,
+*    Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+*
+*****************************************************************************
+*
+*    Note: This software is released under dual MIT and GPL licenses. A
+*    recipient may use this file under the terms of either the MIT license or
+*    GPL License. If you wish to use only one license not the other, you can
+*    indicate your decision by deleting one of the above license notices in your
+*    version of this file.
+*
+*****************************************************************************/
+
 
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
@@ -74,7 +76,7 @@ struct mmb_info {
 
 struct filed_mmb {
     void *private;
-    struct list_head mbi_list; 
+    struct list_head mbi_list;
     struct list_head list;
 };
 
@@ -98,7 +100,6 @@ static void release_mmlist(struct list_head *mm_list)
                 }
                 old_mbi = mbi;
             }
-            
             if (old_fmb) {
                 list_del(&old_fmb->list);
                 kfree(old_fmb);
@@ -228,7 +229,7 @@ static int vvcam_vb_get_cma_info(struct vvcam_cma *cma,
 
 static int vvcam_vb_proc_info_show(struct seq_file *sfile, void *offset)
 {
-	struct vvcam_vb_proc *vb_proc;
+    struct vvcam_vb_proc *vb_proc;
     struct list_head mm_list;
     struct filed_mmb *fmb = NULL;
     struct mmb_info *mbi = NULL;
@@ -238,7 +239,7 @@ static int vvcam_vb_proc_info_show(struct seq_file *sfile, void *offset)
     unsigned long base = 0;
     int ret = 0;
 
-	vb_proc = (struct vvcam_vb_proc *) sfile->private;
+    vb_proc = (struct vvcam_vb_proc *) sfile->private;
 
     INIT_LIST_HEAD(&mm_list);
 
@@ -249,15 +250,15 @@ static int vvcam_vb_proc_info_show(struct seq_file *sfile, void *offset)
             (struct vvcam_mmz*)vb_proc->vb_dev->allocator.mm_dev,
             &mm_list, &base, &size, &used);
         break;
-    
+
     case VVCAM_VB_CMA:
         ret = vvcam_vb_get_cma_info(
             (struct vvcam_cma*)vb_proc->vb_dev->allocator.mm_dev,
             &mm_list, &used);
         break;
-    
+
     default:
-        ret = -EINVAL; 
+        ret = -EINVAL;
         break;
     }
 
@@ -296,16 +297,16 @@ static int vvcam_vb_proc_info_show(struct seq_file *sfile, void *offset)
 
     release_mmlist(&mm_list);
 
-	return 0;
+    return 0;
 }
 
 
 static int vvcam_vb_proc_open(struct inode *inode, struct file *file)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 17, 0)
-	return single_open(file, vvcam_vb_proc_info_show, PDE_DATA(inode));
+    return single_open(file, vvcam_vb_proc_info_show, PDE_DATA(inode));
 #else
-	return single_open(file, vvcam_vb_proc_info_show, pde_data(inode));
+    return single_open(file, vvcam_vb_proc_info_show, pde_data(inode));
 #endif
 }
 
@@ -319,10 +320,10 @@ static const struct file_operations vvcam_vb_proc_ops = {
 };
 #else
 static const struct proc_ops vvcam_vb_proc_ops = {
-	.proc_open = vvcam_vb_proc_open,
-	.proc_release = seq_release,
-	.proc_read = seq_read,
-	.proc_lseek = seq_lseek,
+    .proc_open = vvcam_vb_proc_open,
+    .proc_release = seq_release,
+    .proc_read = seq_read,
+    .proc_lseek = seq_lseek,
 };
 #endif
 
@@ -378,8 +379,10 @@ static int find_proc_dir_by_name(const char *root,
     pfile = filp_open(root, O_RDONLY | O_DIRECTORY, 0);
     if (pfile->f_op->iterate_shared) {
         ret = pfile->f_op->iterate_shared(pfile, &fc.ctx);
+#if LINUX_VERSION_CODE <= KERNEL_VERSION(6, 2, 0)
     } else {
         ret = pfile->f_op->iterate(pfile, &fc.ctx);
+#endif
     }
 
     if (ret == 0) {
@@ -398,12 +401,13 @@ int vvcam_vb_procfs_register(struct vvcam_vb_dev *vb_dev,
                                 struct proc_dir_entry **pde)
 {
     struct vvcam_vb_proc *vb_proc;
+    struct platform_device *pdev = to_platform_device(vb_dev->dev);
     char vb_proc_name[32];
     int ret = 0;
     bool found = false;
 
-    sprintf(vb_proc_name, "vsi/vb%d", vb_dev->id);
-    vb_proc = devm_kzalloc(vb_dev->dev, 
+    sprintf(vb_proc_name, "vsi/vb%d", pdev->id);
+    vb_proc = devm_kzalloc(vb_dev->dev,
                         sizeof(struct vvcam_vb_proc), GFP_KERNEL);
     if (!vb_proc)
         return -ENOMEM;
@@ -412,7 +416,7 @@ int vvcam_vb_procfs_register(struct vvcam_vb_dev *vb_dev,
     ret = find_proc_dir_by_name("/proc", "vsi", &found, NULL);
     if (ret == 0) {
         if (!found)
-            proc_mkdir("vsi", NULL);    
+            proc_mkdir("vsi", NULL);
     } else {
         return -EFAULT;
     }
@@ -424,7 +428,7 @@ int vvcam_vb_procfs_register(struct vvcam_vb_dev *vb_dev,
         return -EFAULT;
 
     vb_proc->pde = *pde;
-	return 0;
+    return 0;
 }
 
 void vvcam_vb_procfs_unregister(struct proc_dir_entry **pde)
