@@ -25,6 +25,11 @@ struct syna_gem_context;
 enum syna_crtc_flip_status;
 struct syna_flip_data;
 
+struct syna_drm_plane_properties  {
+	int mute_state;
+	struct drm_property *mute;
+};
+
 struct syna_drm_private {
 	struct drm_device *dev;
 
@@ -40,6 +45,10 @@ struct syna_drm_private {
 	VPP_MEM_LIST *mem_list;
 	vpp_config_params vpp_config_param;
 	bool modeset_enabled;
+
+	/* properties: */
+	struct syna_drm_plane_properties plane_prop[MAX_NUM_PLANES];
+
 };
 
 struct syna_plane {

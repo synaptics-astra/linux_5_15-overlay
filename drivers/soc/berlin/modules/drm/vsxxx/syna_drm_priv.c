@@ -78,6 +78,7 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 	unsigned int plane_possible_crtc_mask;
 	unsigned int pip_plane_possible_crtc_mask;
 	enum drm_plane_type plane_type;
+	const int zpos[MAX_NUM_PLANES] = {0, 1, 2};
 
 	plane_possible_crtc_mask = (1 << 0);
 
@@ -104,6 +105,29 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 			 err = PTR_ERR(dev_priv->plane[plane_id]);
 			 goto err_syna_modeset_createEntries;
 		}
+
+		err = drm_plane_create_zpos_property(dev_priv->plane[plane_id],
+				zpos[plane_id], 0, MAX_NUM_CPCB_ZORDERS);
+		if (err) {
+			DRM_ERROR("failed to create zpos property - %d\n", err);
+			goto err_syna_modeset_createEntries;
+		}
+
+		err = drm_plane_create_alpha_property(dev_priv->plane[plane_id]);
+		if (err) {
+			DRM_ERROR("failed to create alpha property - %d\n", err);
+			goto err_syna_modeset_createEntries;
+		}
+
+		dev_priv->plane_prop[plane_id].mute =
+			drm_property_create_range(dev, 0, "mute", 0, 1);
+		if (!dev_priv->plane_prop[plane_id].mute) {
+			err = -ENOMEM;
+			DRM_ERROR("failed to create mute property - %d\n", err);
+			goto err_syna_modeset_createEntries;
+		}
+		drm_object_attach_property(&dev_priv->plane[plane_id]->base,
+				dev_priv->plane_prop[plane_id].mute, 0);
 	}
 
 	for (cpcb_id = FIRST_CPCB; cpcb_id < MAX_NUM_CPCBS; cpcb_id++) {

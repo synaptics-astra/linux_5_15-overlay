@@ -324,6 +324,7 @@ EXPORT_SYMBOL(MV_VPP_FB_Init);
 
 void MV_VPP_FB_ConfigParams(vpp_config_params *param)
 {
+	vpp_plane_info pinfo;
 	int maxFrameSizeNdx;
 	int uiPlaneId = PLANE_GFX1;
 	mrvl_frame_size frameSize[] = {
@@ -335,8 +336,12 @@ void MV_VPP_FB_ConfigParams(vpp_config_params *param)
 
 	maxFrameSizeNdx = ARRAY_SIZE(frameSize);
 	vpp_config_param.frame_size_ndx = vpp_config_param.frame_size_ndx >= maxFrameSizeNdx ? 0 : vpp_config_param.frame_size_ndx;
-	MV_VPP_SetInputFrameSize(uiPlaneId, frameSize[vpp_config_param.frame_size_ndx].width,
-							frameSize[vpp_config_param.frame_size_ndx].height, 0, 0);
+
+	pinfo.change_flag = 0;
+	pinfo.frame_size.width = frameSize[vpp_config_param.frame_size_ndx].width;
+	pinfo.frame_size.height = frameSize[vpp_config_param.frame_size_ndx].height;
+	VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, FRAMESIZE);
+	MV_VPP_UpdatePlaneInfo(uiPlaneId, &pinfo);
 }
 EXPORT_SYMBOL(MV_VPP_FB_ConfigParams);
 

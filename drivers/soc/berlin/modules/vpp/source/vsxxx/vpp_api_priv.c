@@ -59,6 +59,15 @@ int m_voutport_config[] = {
 	/* VOUT_DSI   */ CPCB_INVALID,
 };
 
+extern vpp_plane_info g_vpp_curr_plane_info[MAX_NUM_PLANES];
+
+static void MV_VPP_InitZorder(int vpp_zorder[MAX_NUM_PLANES])
+{
+	g_vpp_curr_plane_info[PLANE_MAIN].zpos = vpp_zorder[PLANE_MAIN];
+	g_vpp_curr_plane_info[PLANE_PIP].zpos = vpp_zorder[PLANE_PIP];
+	g_vpp_curr_plane_info[PLANE_GFX1].zpos = vpp_zorder[PLANE_GFX1];
+}
+
 static int VPP_Init_Recovery_fastlogo_ta(VPP_MEM_LIST *vpp_shm_list,
 					vpp_config_params vpp_config_param)
 {
@@ -179,6 +188,8 @@ static int VPP_Init_Recovery_fastlogo_ta(VPP_MEM_LIST *vpp_shm_list,
 		goto EXIT_DESTROY;
 	}
 
+	MV_VPP_InitDispWinSize(planeID, disp_width, disp_height, fb_attr);
+
 #ifndef VPP_ENABLE_USE_SET_STILL_PICTURE
 	res = wrap_MV_VPPOBJ_SetDisplayMode(planeID, DISP_FRAME);
 	if (res != MV_VPP_OK) {
@@ -266,6 +277,7 @@ static int VPP_Init_Recovery_vpp_ta(VPP_MEM_LIST *vpp_shm_list,
 		m_dv_config[CHAN_PIP] = CPCB_2;
 #endif
 
+	MV_VPP_InitZorder(m_zorder_config);
 	res = wrap_MV_VPPOBJ_Config(m_vinport_config, m_dv_config, m_zorder_config,
 						m_voutport_config, feature_cfg);
 	if (res != MV_VPP_OK) {
@@ -337,6 +349,8 @@ static int VPP_Init_Recovery_vpp_ta(VPP_MEM_LIST *vpp_shm_list,
 		fb_attr.alpha  = 0xFFF;
 		fb_attr.globalAlphaFlag = (planeID != PLANE_GFX1 ? 0 : 1);
 
+		MV_VPP_InitDispWinSize(planeID, disp_width, disp_height, fb_attr);
+
 		res = wrap_MV_VPPOBJ_OpenDispWindow(planeID, &disp_win, &fb_attr);
 		if (res != MV_VPP_OK) {
 			pr_err("%s:%d OpenDispWindow(%d) FAILED, error: 0x%x\n", __func__,
@@ -394,4 +408,26 @@ void wrap_VPP_DeInit_Recovery(void)
 		if (vpp_heap_shm_list)
 			VPP_MEM_FreeMemory(vpp_heap_shm_list, shm_type, &vpp_shm_handle);
 	}
+}
+
+void MV_VPP_UpdatePlane_Mute(ENUM_PLANE_ID plane_id)
+{
+	pr_debug("Change Mute: plane-%d, %d\n", plane_id,
+			g_vpp_curr_plane_info[plane_id].mute);
+
+	wrap_MV_VPPOBJ_SetPlaneMute(plane_id, g_vpp_curr_plane_info[plane_id].mute);
+}
+
+void MV_VPP_UpdatePlane_Zorder(int cpcb_id, ENUM_PLANE_ID plane_id)
+{
+	VPP_ZORDER_CTRL zorder;
+
+	zorder.main = g_vpp_curr_plane_info[PLANE_MAIN].zpos;
+	zorder.pip = g_vpp_curr_plane_info[PLANE_PIP].zpos;
+	zorder.gfx1 = g_vpp_curr_plane_info[PLANE_GFX1].zpos;
+
+	pr_debug("Change ZOrder : plane-%d, %d,%d,%d\n", plane_id,
+			zorder.main, zorder.pip, zorder.gfx1);
+
+	wrap_MV_VPPOBJ_ChangeZOrder(0, cpcb_id, &zorder);
 }

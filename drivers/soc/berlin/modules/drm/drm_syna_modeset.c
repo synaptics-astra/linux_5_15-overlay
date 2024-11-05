@@ -190,6 +190,9 @@ int syna_modeset_early_init(struct syna_drm_private *dev_priv)
 
 	syna_modeset_createEntries(dev_priv);
 
+	//Enable zpos to be normalized
+	dev->mode_config.normalize_zpos = true;
+
 	DRM_DEBUG_DRIVER("initialised\n");
 
 	return 0;

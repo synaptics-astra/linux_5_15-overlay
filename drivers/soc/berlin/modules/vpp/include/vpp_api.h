@@ -44,7 +44,40 @@ typedef struct mrvl_frame_size_t {
 	int height;
 } mrvl_frame_size;
 
+typedef enum VPP_PLANE_INFO_CFLAG_T_ {
+	VPP_PLANE_INFO_CFLAG_ZPOS,
+	VPP_PLANE_INFO_CFLAG_MUTE,
+	VPP_PLANE_INFO_CFLAG_REFWIN,
+	VPP_PLANE_INFO_CFLAG_DISPWIN,
+	VPP_PLANE_INFO_CFLAG_ALPHA,
+	VPP_PLANE_INFO_CFLAG_FRAMESIZE,
+}VPP_PLANE_INFO_CFLAG;
+#define IS_VPP_PLANE_INFO_CFLAG_SET(VAR, CHANGE_FLAG) \
+			  (VAR & (1 << VPP_PLANE_INFO_CFLAG_##CHANGE_FLAG))
+#define VPP_PLANE_INFO_CFLAG_SET(VAR, CHANGE_FLAG) \
+			  VAR |= (1 << VPP_PLANE_INFO_CFLAG_##CHANGE_FLAG)
+#define VPP_PLANE_INFO_CFLAG_CLEAR(VAR, CHANGE_FLAG) \
+			  VAR &= ~(1 << VPP_PLANE_INFO_CFLAG_##CHANGE_FLAG)
 
+typedef struct vpp_plane_info_t{
+	unsigned int change_flag;
+	unsigned int zpos;
+	unsigned int mute;
+	VPP_WIN frame_size;
+	VPP_WIN ref_win;
+	VPP_WIN disp_win;
+	VPP_WIN_ATTR win_attr;
+	unsigned int user_ref_win;
+	unsigned int user_disp_win;
+	unsigned int cpcb_id;
+} vpp_plane_info;
+
+void MV_VPP_UpdatePlane_Mute(ENUM_PLANE_ID plane_id);
+void MV_VPP_UpdatePlane_Zorder(int cpcb_id, ENUM_PLANE_ID plane_id);
+void MV_VPP_UpdatePlaneInfo(ENUM_PLANE_ID plane_id, vpp_plane_info *p_pinfo);
+void MV_VPP_UpdatePlaneInfoFromISR(void);
+void MV_VPP_InitDispWinSize(ENUM_PLANE_ID plane_id, int width, int height,
+	        VPP_WIN_ATTR win_attr);
 int MV_VPP_make_frame_data(unsigned int iVideo, unsigned int *pStartAddr,
 			  unsigned int uiPicH, unsigned int uiLineV, unsigned int uiWidth,
 			  unsigned int uiHeight, unsigned int uiPicA, unsigned int uiPicB);
@@ -52,7 +85,6 @@ int MV_VPP_Init(VPP_MEM_LIST *shm_list, vpp_config_params vpp_config_param);
 void MV_VPP_Deinit(void);
 void MV_VPP_DisplayFrame(int uiPlaneId, int isVideoFormat, VBUF_INFO *pVppDesc);
 void MV_VPP_GetInputFrameSize(ENUM_PLANE_ID plane_id, int *width, int *height);
-int MV_VPP_SetInputFrameSize(ENUM_PLANE_ID plane_id, int width, int height, bool isFromISR, bool bApply);
 int MV_VPP_SetDisplayResolution(ENUM_CPCB_ID cpcbID,
 		VPP_DISP_OUT_PARAMS dispParams, int bApply);
 void MV_VPP_GetOutResolutionSize(ENUM_CPCB_ID cpcbID, int *p_width, int *p_height);

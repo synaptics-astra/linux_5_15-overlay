@@ -14,7 +14,7 @@
 #define VPP_CPCBTG_RESET_WAIT_TIME_MS	(100)
 #define VPP_CPCBTG_RESET_LOOP_DELAY_MS	(10)
 
-static mrvl_frame_size curr_input_frame_size[MAX_NUM_PLANES];
+vpp_plane_info g_vpp_curr_plane_info[MAX_NUM_PLANES];
 static VPP_DISP_OUT_PARAMS curr_disp_res_params[MAX_NUM_CPCBS];
 static bool IsCpcbResolutionSet[MAX_NUM_CPCBS];
 vpp_config_params vpp_config_param = { 0 };
@@ -71,10 +71,163 @@ int MV_VPP_make_frame_data(unsigned int iVideo, unsigned int *pStartAddr,
 	return Ret;
 }
 
+void __weak MV_VPP_UpdatePlane_Mute(ENUM_PLANE_ID plane_id)
+{
+	return;
+}
+
+void __weak MV_VPP_UpdatePlane_Zorder(int cpcb_id, ENUM_PLANE_ID plane_id)
+{
+	return;
+}
+
+void MV_VPP_UpdatePlane_Refwin(ENUM_PLANE_ID plane_id, bool isFromISR)
+{
+	VPP_WIN fb_win;
+	vpp_plane_info *c_pinfo = &g_vpp_curr_plane_info[plane_id];
+
+	if (c_pinfo->user_ref_win) {
+		fb_win.x = c_pinfo->ref_win.x;
+		fb_win.y = c_pinfo->ref_win.y;
+		fb_win.width  = c_pinfo->ref_win.width;
+		fb_win.height = c_pinfo->ref_win.height;
+	} else {
+		fb_win.x = 0;
+		fb_win.y = 0;
+		fb_win.width  = c_pinfo->frame_size.width;
+		fb_win.height = c_pinfo->frame_size.height;
+	}
+
+	pr_debug("Change Refwin: plane-%d/%d, (%d,%d,%d,%d)\n", plane_id, isFromISR,
+				fb_win.x, fb_win.y,	fb_win.width, fb_win.height);
+
+	if (isFromISR)
+		wrap_MV_VPPOBJ_SetRefWindowFromISR(plane_id, &fb_win);
+	else
+		wrap_MV_VPPOBJ_SetRefWindow(plane_id, &fb_win);
+}
+
+void MV_VPP_UpdatePlane_Dispwin(ENUM_PLANE_ID plane_id, bool isFromISR)
+{
+	vpp_plane_info *c_pinfo = &g_vpp_curr_plane_info[plane_id];
+	pr_debug("Change Dispwin: plane-%d/%d, (%d,%d,%d,%d), (%d,%d,%d)\n",
+				plane_id, isFromISR,
+				c_pinfo->disp_win.x, c_pinfo->disp_win.y,
+				c_pinfo->disp_win.width, c_pinfo->disp_win.height,
+				c_pinfo->win_attr.bgcolor, c_pinfo->win_attr.alpha,
+				c_pinfo->win_attr.globalAlphaFlag);
+
+	wrap_MV_VPPOBJ_ChangeDispWindow(plane_id,
+		&c_pinfo->disp_win, &c_pinfo->win_attr, isFromISR);
+}
+
+void MV_VPP_UpdatePlaneInfoFromISR(void)
+{
+	ENUM_PLANE_ID plane_id;
+
+	for (plane_id = FIRST_PLANE; plane_id < MAX_NUM_PLANES; plane_id++) {
+		vpp_plane_info *c_pinfo = &g_vpp_curr_plane_info[plane_id];
+		if (IS_VPP_PLANE_INFO_CFLAG_SET(c_pinfo->change_flag, REFWIN)) {
+			VPP_PLANE_INFO_CFLAG_CLEAR(c_pinfo->change_flag, REFWIN);
+			MV_VPP_UpdatePlane_Refwin(plane_id, 1);
+		}
+		if (IS_VPP_PLANE_INFO_CFLAG_SET(c_pinfo->change_flag, DISPWIN)) {
+			VPP_PLANE_INFO_CFLAG_CLEAR(c_pinfo->change_flag, DISPWIN);
+			MV_VPP_UpdatePlane_Dispwin(plane_id, 1);
+		}
+	}
+}
+
+void MV_VPP_UpdatePlaneInfo(ENUM_PLANE_ID plane_id, vpp_plane_info *p_pinfo)
+{
+	vpp_plane_info *c_pinfo = &g_vpp_curr_plane_info[plane_id];
+
+	c_pinfo->cpcb_id = p_pinfo->cpcb_id;
+	if (IS_VPP_PLANE_INFO_CFLAG_SET(p_pinfo->change_flag, REFWIN) &&
+		(c_pinfo->ref_win.x != p_pinfo->ref_win.x ||
+		c_pinfo->ref_win.y != p_pinfo->ref_win.y ||
+		c_pinfo->ref_win.width != p_pinfo->ref_win.width ||
+		c_pinfo->ref_win.height != p_pinfo->ref_win.height)) {
+		pr_debug("%s:%d: user changed ref_win(%d) : (%d,%d,%d,%d)"
+				"-> (%d,%d,%d,%d)\n", __func__, __LINE__, plane_id,
+				c_pinfo->ref_win.x, c_pinfo->ref_win.y,
+				c_pinfo->ref_win.width, c_pinfo->ref_win.height,
+				p_pinfo->ref_win.x, p_pinfo->ref_win.y,
+				p_pinfo->ref_win.width, p_pinfo->ref_win.height);
+		c_pinfo->user_ref_win = 1;
+		c_pinfo->ref_win.x = p_pinfo->ref_win.x;
+		c_pinfo->ref_win.y = p_pinfo->ref_win.y;
+		c_pinfo->ref_win.width = p_pinfo->ref_win.width;
+		c_pinfo->ref_win.height = p_pinfo->ref_win.height;
+		VPP_PLANE_INFO_CFLAG_SET(c_pinfo->change_flag, REFWIN);
+	}
+
+	if (IS_VPP_PLANE_INFO_CFLAG_SET(p_pinfo->change_flag, DISPWIN) &&
+		(c_pinfo->disp_win.x != p_pinfo->disp_win.x ||
+		c_pinfo->disp_win.y != p_pinfo->disp_win.y ||
+		c_pinfo->disp_win.width != p_pinfo->disp_win.width ||
+		c_pinfo->disp_win.height != p_pinfo->disp_win.height)) {
+		pr_debug("%s:%d: user changed disp_win(%d) : (%d,%d,%d,%d)"
+				"-> (%d,%d,%d,%d)\n", __func__, __LINE__, plane_id,
+				c_pinfo->disp_win.x, c_pinfo->disp_win.y,
+				c_pinfo->disp_win.width, c_pinfo->disp_win.height,
+				p_pinfo->disp_win.x, p_pinfo->disp_win.y,
+				p_pinfo->disp_win.width, p_pinfo->disp_win.height);
+		c_pinfo->user_disp_win = 1;
+		c_pinfo->disp_win.x = p_pinfo->disp_win.x;
+		c_pinfo->disp_win.y = p_pinfo->disp_win.y;
+		c_pinfo->disp_win.width = p_pinfo->disp_win.width;
+		c_pinfo->disp_win.height = p_pinfo->disp_win.height;
+		VPP_PLANE_INFO_CFLAG_SET(c_pinfo->change_flag, DISPWIN);
+	}
+
+	if (IS_VPP_PLANE_INFO_CFLAG_SET(p_pinfo->change_flag, ZPOS) &&
+			c_pinfo->zpos != p_pinfo->zpos) {
+		pr_debug("%s:%d: user changed zpos(%d:%d) : (%d)->(%d)\n",
+				__func__, __LINE__, p_pinfo->cpcb_id, plane_id,
+				c_pinfo->zpos, p_pinfo->zpos);
+		c_pinfo->zpos = p_pinfo->zpos;
+		MV_VPP_UpdatePlane_Zorder(p_pinfo->cpcb_id, plane_id);
+	}
+
+	if (IS_VPP_PLANE_INFO_CFLAG_SET(p_pinfo->change_flag, MUTE) &&
+			c_pinfo->mute != p_pinfo->mute) {
+		pr_debug("%s:%d: user changed mute(%d) : (%d)->(%d)\n",
+				__func__, __LINE__, plane_id, c_pinfo->mute, p_pinfo->mute);
+		c_pinfo->mute = p_pinfo->mute;
+		MV_VPP_UpdatePlane_Mute(plane_id);
+	}
+
+	if (IS_VPP_PLANE_INFO_CFLAG_SET(p_pinfo->change_flag, ALPHA) &&
+		(c_pinfo->win_attr.alpha != p_pinfo->win_attr.alpha ||
+		 c_pinfo->win_attr.globalAlphaFlag != p_pinfo->win_attr.globalAlphaFlag)) {
+		pr_debug("%s:%d: user changed disp_win_attr(%d) : (%x,%x,%x)"
+				"-> (%x,%x,%x)\n", __func__, __LINE__, plane_id,
+				c_pinfo->win_attr.bgcolor, c_pinfo->win_attr.alpha,
+				c_pinfo->win_attr.globalAlphaFlag, p_pinfo->win_attr.bgcolor,
+				p_pinfo->win_attr.alpha, p_pinfo->win_attr.globalAlphaFlag);
+		c_pinfo->win_attr.alpha = p_pinfo->win_attr.alpha;
+		c_pinfo->win_attr.globalAlphaFlag = p_pinfo->win_attr.globalAlphaFlag;
+		MV_VPP_UpdatePlane_Dispwin(plane_id, 0);
+	}
+
+	if (IS_VPP_PLANE_INFO_CFLAG_SET(p_pinfo->change_flag, FRAMESIZE) &&
+		(c_pinfo->frame_size.width != p_pinfo->frame_size.width ||
+		 c_pinfo->frame_size.height != p_pinfo->frame_size.height)) {
+		c_pinfo->frame_size.width = p_pinfo->frame_size.width;
+		c_pinfo->frame_size.height = p_pinfo->frame_size.height;
+		//Apply/use framesize as refwin until user defined refwin is provided
+		if (c_pinfo->user_ref_win == 0)
+			VPP_PLANE_INFO_CFLAG_SET(c_pinfo->change_flag, REFWIN);
+	}
+}
+
 static void MV_VPP_GetFrameSize(ENUM_PLANE_ID plane_id, int *pWidth, int *pHeight)
 {
-	*pWidth = curr_input_frame_size[plane_id].width;
-	*pHeight = curr_input_frame_size[plane_id].height;
+	vpp_plane_info *c_pinfo = &g_vpp_curr_plane_info[plane_id];
+
+	*pWidth = c_pinfo->frame_size.width;
+	*pHeight = c_pinfo->frame_size.height;
 }
 
 void MV_VPP_GetOutResolutionSize(ENUM_CPCB_ID cpcbID, int *p_width, int *p_height)
@@ -88,7 +241,7 @@ void MV_VPP_GetOutResolutionSize(ENUM_CPCB_ID cpcbID, int *p_width, int *p_heigh
 		*p_height = ResDesc.uiActiveHeight;
 	} else {
 		/* Default values to FB size in case of failure */
-        MV_VPP_GetFrameSize(PLANE_GFX1, p_width, p_height);
+		MV_VPP_GetFrameSize(PLANE_GFX1, p_width, p_height);
 	}
 }
 
@@ -102,40 +255,6 @@ void MV_VPP_GetInputFrameSize(ENUM_PLANE_ID plane_id, int *width, int *height)
 		swap(*width, *height);
 }
 
-int MV_VPP_SetInputFrameSize(ENUM_PLANE_ID plane_id, int width, int height, bool isFromISR, bool bApply)
-{
-	int ret = 0;
-	VPP_WIN fb_win;
-
-	/* For NULL Frame no need to Update the window */
-	if (!width || !height)
-		return 0;
-
-	if (curr_input_frame_size[plane_id].width != width ||
-	        curr_input_frame_size[plane_id].height != height) {
-
-		if (bApply) {
-			if (isFromISR) {
-				fb_win.x = 0;
-				fb_win.y = 0;
-				fb_win.width = width;
-				fb_win.height = height;
-
-				ret = wrap_MV_VPPOBJ_SetRefWindowFromISR(plane_id, &fb_win);
-				if (ret) {
-					pr_err("Failed to set ref window from ISR %d\n",
-							plane_id);
-					return ret;
-				}
-			}
-		}
-
-		curr_input_frame_size[plane_id].width = width;
-		curr_input_frame_size[plane_id].height = height;
-	}
-	return ret;
-}
-
 int MV_VPP_GetDispOutParams(int cpcbId, VPP_DISP_OUT_PARAMS* pDisplayOutParams)
 {
 	int result = MV_VPP_EBADPARAM;
@@ -146,6 +265,19 @@ int MV_VPP_GetDispOutParams(int cpcbId, VPP_DISP_OUT_PARAMS* pDisplayOutParams)
 	}
 
 	return result;
+}
+
+void MV_VPP_InitDispWinSize(ENUM_PLANE_ID plane_id, int width, int height,
+			VPP_WIN_ATTR win_attr)
+{
+	vpp_plane_info *c_pinfo = &g_vpp_curr_plane_info[plane_id];
+
+	c_pinfo->disp_win.width = width;
+	c_pinfo->disp_win.height = height;
+
+	c_pinfo->win_attr.bgcolor = win_attr.bgcolor;
+	c_pinfo->win_attr.alpha = win_attr.alpha;
+	c_pinfo->win_attr.globalAlphaFlag = win_attr.globalAlphaFlag;
 }
 
 int MV_VPP_SetDisplayResolution(ENUM_CPCB_ID cpcbID,
@@ -229,6 +361,18 @@ void MV_VPP_DisplayFrame(int uiPlaneId, int isVideoFormat, VBUF_INFO *pVppDesc)
 		else
 			wrap_MV_VPPOBJ_SetStillPicture(uiPlaneId, pVppDesc);
 	} else {
+		VPP_VBUF *pVppVbufDesc;
+		vpp_plane_info plane_info;
+
+		pVppVbufDesc = pVppDesc->pVppVbufInfo_virt;
+
+		//Update frame-size : substitute in absence of user defined refwin
+		plane_info.change_flag = 0;
+		plane_info.frame_size.width = pVppVbufDesc->m_content_width;
+		plane_info.frame_size.height = pVppVbufDesc->m_content_height;
+		VPP_PLANE_INFO_CFLAG_SET(plane_info.change_flag, FRAMESIZE);
+		MV_VPP_UpdatePlaneInfo(uiPlaneId, &plane_info);
+
 #ifndef VPP_ENABLE_USE_SET_STILL_PICTURE
 		VPP_PushFrameToInputQueue(uiPlaneId,
 			VPP_FRAMEQ_MSGT_DISPLAY_FRAME, pVppDesc);
@@ -352,9 +496,9 @@ EXPORT_SYMBOL(MV_VPP_Init);
 EXPORT_SYMBOL(MV_VPP_DisplayFrame);
 EXPORT_SYMBOL(MV_VPP_make_frame_data);
 EXPORT_SYMBOL(MV_VPP_GetInputFrameSize);
-EXPORT_SYMBOL(MV_VPP_SetInputFrameSize);
 EXPORT_SYMBOL(MV_VPP_GetOutResolutionSize);
 EXPORT_SYMBOL(MV_VPP_SetDisplayResolution);
 EXPORT_SYMBOL(MV_VPP_SetHdmiTxControl);
 EXPORT_SYMBOL(MV_VPP_GetResIndex);
 EXPORT_SYMBOL(MV_VPP_GetDispOutParams);
+EXPORT_SYMBOL(MV_VPP_UpdatePlaneInfo);

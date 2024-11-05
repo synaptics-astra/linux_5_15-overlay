@@ -109,19 +109,15 @@ static void VPP_DisplayPreISRService(void)
 	VBUF_INFO *pFrameInfo;
 	VPP_VBUF *pVppVbufDesc;
 
+	//Apply or Update plane-info : refwin/dispwin/etc.
+	MV_VPP_UpdatePlaneInfoFromISR();
+
 	do {
 		rc = AMPMsgQ_ReadTry(&hVPPInputFrameQ, &hDisplayFrameMsg);
 		if (likely(rc == S_OK)) {
 			pFrameInfo = (VBUF_INFO *) hDisplayFrameMsg.pvParam;
 			pVppVbufDesc = pFrameInfo->pVppVbufInfo_virt;
 
-			if (MV_VPP_SetInputFrameSize(hDisplayFrameMsg.m_Param1,
-					pVppVbufDesc->m_content_width,
-					pVppVbufDesc->m_content_height, 1, 1)) {
-				pr_err("Failed to Apply Input Size for plane %d\n",
-						hDisplayFrameMsg.m_Param1);
-				break;
-			}
 			AMPMsgQ_ReadFinish(&hVPPInputFrameQ);
 			VPP_HandleInputQueueMsg(&hDisplayFrameMsg);
 		}

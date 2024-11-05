@@ -12,6 +12,7 @@
 #include "syna_vpp.h"
 #include "syna_drm_plane_priv.h"
 #include "drm_syna_port.h"
+#include "vpp_api.h"
 
 static void syna_plane_set_surface(struct drm_crtc *crtc, struct drm_plane *plane,
 				struct drm_framebuffer *fb,
@@ -78,6 +79,54 @@ static void syna_plane_helper_atomic_update(struct drm_plane *plane,
 	struct drm_framebuffer *fb = plane_state->fb;
 
 	if (fb) {
+		struct drm_plane_state *plane_state_old =
+			syna_get_drm_plane_state(state, plane);
+		vpp_plane_info pinfo;
+		struct syna_plane *syna_plane = to_syna_plane(plane);
+		struct syna_crtc *syna_crtc = to_syna_crtc(plane_state->crtc);
+
+		memset(&pinfo, 0, sizeof(vpp_plane_info));
+
+		if (plane_state_old->normalized_zpos != plane_state->normalized_zpos) {
+			pinfo.zpos = plane_state->normalized_zpos;
+			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, ZPOS);
+		}
+
+		pinfo.cpcb_id = syna_crtc->number;
+		pinfo.frame_size.width = fb->width;
+		pinfo.frame_size.height = fb->height;
+		if (plane_state_old->src_x != plane_state->src_x ||
+			plane_state_old->src_y != plane_state->src_y ||
+			plane_state_old->src_w != plane_state->src_w ||
+			plane_state_old->src_h != plane_state->src_h) {
+			pinfo.ref_win.x = plane_state->src_x;
+			pinfo.ref_win.y = plane_state->src_y;
+			pinfo.ref_win.width = plane_state->src_w >> 16;
+			pinfo.ref_win.height = plane_state->src_h >> 16;
+			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, REFWIN);
+		}
+
+		if (plane_state_old->crtc_x != plane_state->crtc_x ||
+			plane_state_old->crtc_y != plane_state->crtc_y ||
+			plane_state_old->crtc_w != plane_state->crtc_w ||
+			plane_state_old->crtc_h != plane_state->crtc_h) {
+			pinfo.disp_win.x = plane_state->crtc_x;
+			pinfo.disp_win.y = plane_state->crtc_y;
+			pinfo.disp_win.width = plane_state->crtc_w;
+			pinfo.disp_win.height = plane_state->crtc_h;
+			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, DISPWIN);
+		}
+
+		if (plane_state_old->alpha != plane_state->alpha) {
+			pinfo.win_attr.alpha = plane_state->alpha & 0xFFF;
+			pinfo.win_attr.globalAlphaFlag =
+					plane_state->alpha & 0xF000 ? 1 : 0;
+			pinfo.zpos = plane_state->zpos;
+			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, ALPHA);
+		}
+
+		MV_VPP_UpdatePlaneInfo(syna_plane->plane_id, &pinfo);
+
 		DRM_DEBUG_ATOMIC
 			("%s:%d %d %d %d %d -> %d %d %d %d  rotation=%d\n",
 			 __func__, __LINE__, plane_state->src_x,
@@ -85,9 +134,59 @@ static void syna_plane_helper_atomic_update(struct drm_plane *plane,
 			 plane_state->crtc_x, plane_state->crtc_y,
 			 plane_state->crtc_w, plane_state->crtc_h,
 			 plane_state->rotation);
+
 		syna_plane_set_surface(plane_state->crtc, plane, fb,
 					   plane_state->src_x, plane_state->src_y);
 	}
+}
+
+static int drm_atomic_helper_plane_set_property(struct drm_plane *plane,
+					  struct drm_plane_state *state,
+					  struct drm_property *property,
+					  u64 val)
+{
+	struct syna_drm_private *priv = plane->dev->dev_private;
+	struct syna_plane *syna_plane = to_syna_plane(plane);
+	struct syna_drm_plane_properties *plane_property =
+			&priv->plane_prop[syna_plane->plane_id];
+
+	if (property == plane_property->mute) {
+		if (plane_property->mute_state != val) {
+			vpp_plane_info pinfo;
+
+			memset(&pinfo, 0, sizeof(vpp_plane_info));
+			plane_property->mute_state = val;
+			pinfo.mute = plane_property->mute_state;
+			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, MUTE);
+
+			MV_VPP_UpdatePlaneInfo(syna_plane->plane_id, &pinfo);
+		}
+	} else {
+		DRM_ERROR("Unknown property [PROP:%d:%s]\n",
+					property->base.id, property->name);
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
+static int drm_atomic_helper_plane_get_property(struct drm_plane *plane,
+					  const struct drm_plane_state *state,
+					  struct drm_property *property,
+					  u64 *val)
+{
+	struct syna_drm_private *priv = plane->dev->dev_private;
+	struct syna_plane *syna_plane = to_syna_plane(plane);
+	struct syna_drm_plane_properties *plane_property =
+			&priv->plane_prop[syna_plane->plane_id];
+
+	if (property == plane_property->mute) {
+		*val = plane_property->mute_state;
+	} else {
+		return -EINVAL;
+	}
+
+	return 0;
 }
 
 static const struct drm_plane_helper_funcs syna_plane_helper_funcs = {
@@ -103,6 +202,8 @@ static const struct drm_plane_funcs syna_plane_funcs = {
 	.reset = drm_atomic_helper_plane_reset,
 	.atomic_duplicate_state = drm_atomic_helper_plane_duplicate_state,
 	.atomic_destroy_state = drm_atomic_helper_plane_destroy_state,
+	.atomic_set_property = drm_atomic_helper_plane_set_property,
+	.atomic_get_property = drm_atomic_helper_plane_get_property,
 };
 
 struct drm_plane *syna_plane_create(struct drm_device *dev, int crtc_index,
