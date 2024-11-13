@@ -1,0 +1,108 @@
+#include <dt-bindings/gpio/gpio.h>
+
+/dts-v1/;
+/plugin/;
+
+
+/ {
+
+	fragment@0 {
+		target-path = "/soc";
+		__overlay__ {
+			isp_vsi: isp_vsi@f9100000 {
+				status = "okay";
+				reset-gpios = <&expander1 6 GPIO_ACTIVE_HIGH>;
+				enable-gpio = <&expander1 7 GPIO_ACTIVE_HIGH>;
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/soc";
+		__overlay__ {
+			isp_vsi_video: isp_vsi_video {
+				status = "okay";
+				compatible = "verisilicon,video";
+				ports {
+					/delete-property/port@0;
+					/delete-property/port@1;
+					/delete-property/port@2;
+					#address-cells = <1>;
+					#size-cells = <0>;
+					port@0 {
+						reg = <0>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_video_ep0: endpoint@0 {
+							reg = <0>;
+							remote-endpoint = <&isp_vsi_subdev_ep5>;
+						};
+					};
+					port@1 {
+						reg = <1>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_video_ep1: endpoint@1 {
+							reg = <1>;
+							remote-endpoint = <&isp_vsi_subdev_ep6>;
+						};
+					};
+					port@2 {
+						reg = <2>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_video_ep2: endpoint@2 {
+							reg = <2>;
+							remote-endpoint = <&isp_vsi_subdev_ep7>;
+						};
+					};
+				};
+			};
+        	};
+	};
+
+	fragment@2 {
+		target-path = "/soc";
+		__overlay__ {
+			isp_vsi_subdev: isp_vsi_subdev {
+				id = <0>;
+				status = "okay";
+				compatible = "verisilicon,isp";
+				ports {
+					#address-cells = <1>;
+					#size-cells = <0>;
+					/delete-property/port@1;
+					/delete-property/port@2;
+					/delete-property/port@3;
+					port@5 {
+						reg = <5>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_subdev_ep5: endpoint@5 {
+							reg = <5>;
+							remote-endpoint = <&isp_vsi_video_ep0>;
+						};
+					};
+					port@6 {
+						reg = <6>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_subdev_ep6: endpoint@6 {
+							reg = <6>;
+							remote-endpoint = <&isp_vsi_video_ep1>;
+						};
+					};
+					port@7 {
+						reg = <7>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_subdev_ep7: endpoint@7 {
+							reg = <7>;
+							remote-endpoint = <&isp_vsi_video_ep2>;
+						};
+					};
+				};
+        		};
+		};
+	};
+};
