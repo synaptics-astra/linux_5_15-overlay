@@ -56,6 +56,16 @@ void __weak syna_hdmi_remove_debugfs_entry(struct syna_drm_private *dev_priv)
 	return;
 }
 
+void __weak syna_vpp_add_debugfs_entry(struct syna_drm_private *dev_priv)
+{
+	return;
+}
+
+void __weak syna_vpp_remove_debugfs_entry(struct syna_drm_private *dev_priv)
+{
+	return;
+}
+
 /*************************************************************************
  * DRM mode config callbacks
  **************************************************************************/
@@ -195,6 +205,7 @@ int syna_modeset_late_init(struct syna_drm_private *dev_priv)
 
 	drm_mode_config_reset(ddev);
 	syna_hdmi_add_debugfs_entry(dev_priv);
+	syna_vpp_add_debugfs_entry(dev_priv);
 
 	return 0;
 }
@@ -202,6 +213,7 @@ int syna_modeset_late_init(struct syna_drm_private *dev_priv)
 void syna_modeset_early_cleanup(struct syna_drm_private *dev_priv)
 {
 	syna_hdmi_remove_debugfs_entry(dev_priv);
+	syna_vpp_remove_debugfs_entry(dev_priv);
 }
 
 void syna_modeset_late_cleanup(struct syna_drm_private *dev_priv)
