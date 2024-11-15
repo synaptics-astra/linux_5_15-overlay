@@ -1545,3 +1545,79 @@ int VPP_CA_GetBlockStatus(ENUM_VPP_BLOCK BlkId, int BlkSubId, int *status)
 
 	return operation.params[1].value.b;
 }
+
+int VPP_CA_GetDispWindow(int PlaneId, int *WinX, int *WinY, int *WinW, int *WinH,
+			int *BgClr, int *Alpha, ENUM_GLOBAL_ALPHA_FLAG *globalAlphaFlag)
+{
+	TEEC_Result result;
+	TEEC_Operation operation;
+	int index;
+	TEEC_Session *pSession;
+	index = VPP_CA_GetInstanceID();
+	pSession = &(TAVPPInstance[index].session);
+
+	operation.paramTypes = TEEC_PARAM_TYPES(
+			TEEC_VALUE_INOUT,
+			TEEC_VALUE_OUTPUT,
+			TEEC_VALUE_OUTPUT,
+			TEEC_VALUE_OUTPUT);
+
+	operation.params[0].value.a = PlaneId;
+
+	/* clear result */
+	operation.params[0].value.b = 0xdeadbeef;
+
+	operation.started = 1;
+	result = InvokeCommandHelper(index,
+			pSession,
+			VPP_GETDISPWINDOW,
+			&operation,
+			NULL);
+	VPP_TEEC_LOGIFERROR(result);
+
+	*WinX = operation.params[1].value.a;
+	*WinY = operation.params[1].value.b;
+	*WinW = operation.params[2].value.a;
+	*WinH = operation.params[2].value.b;
+	*BgClr = operation.params[3].value.a;
+	*Alpha = operation.params[3].value.b;
+	*globalAlphaFlag = operation.params[0].value.a;
+
+	return operation.params[0].value.b;
+}
+
+int VPP_CA_GetRefWindow(int PlaneId, int *WinX, int *WinY, int *WinW, int *WinH)
+{
+	TEEC_Result result;
+	TEEC_Operation operation;
+	int index;
+	TEEC_Session *pSession;
+	index = VPP_CA_GetInstanceID();
+	pSession = &(TAVPPInstance[index].session);
+
+	operation.paramTypes = TEEC_PARAM_TYPES(
+			TEEC_VALUE_INOUT,
+			TEEC_VALUE_OUTPUT,
+			TEEC_VALUE_OUTPUT,
+			TEEC_NONE);
+
+	operation.params[0].value.a = PlaneId;
+
+	/* clear result */
+	operation.params[0].value.b = 0xdeadbeef;
+
+	operation.started = 1;
+	result = InvokeCommandHelper(index,
+			pSession,
+			VPP_GETREFWINDOW,
+			&operation,
+			NULL);
+	VPP_TEEC_LOGIFERROR(result);
+
+	*WinX = operation.params[1].value.a;
+	*WinY = operation.params[1].value.b;
+	*WinW = operation.params[2].value.a;
+	*WinH = operation.params[2].value.b;
+
+	return operation.params[0].value.b;
+}

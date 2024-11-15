@@ -73,6 +73,10 @@ int VPP_CA_PassShm_InOutBuffer(void *pInBuffer, void *pOutBuffer,
 int VPP_CA_AVIOReset(void);
 int VPP_CA_GetHPDStatus(unsigned char *pHpdStatus);
 int VPP_CA_GetBlockStatus(ENUM_VPP_BLOCK BlkId, int BlkSubId, int *status);
+int VPP_CA_GetDispWindow(int PlaneId, int *WinX, int *WinY, int *WinW, int *WinH,
+			int *BgClr, int *Alpha, ENUM_GLOBAL_ALPHA_FLAG *globalAlphaFlag);
+int VPP_CA_GetRefWindow(int PlaneId, int *WinX, int *WinY, int *WinW, int *WinH);
+
 #ifdef __cplusplus
 }
 #endif

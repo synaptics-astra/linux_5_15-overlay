@@ -578,3 +578,16 @@ int TZ_MV_VPPOBJ_GetBlockStatus(ENUM_VPP_BLOCK blkId, int blkSubID, int *status)
 {
 	return VPP_CA_GetBlockStatus(VPP_BLOCK_CPCB_TG, blkSubID, status);
 }
+
+int TZ_MV_VPPOBJ_GetDispWindow(int planeID, VPP_WIN *win, VPP_WIN_ATTR *attr)
+{
+	return VPP_CA_GetDispWindow(planeID,
+				&win->x, &win->y, &win->width, &win->height,
+				&attr->bgcolor, &attr->alpha, &attr->globalAlphaFlag);
+}
+
+int TZ_MV_VPPOBJ_GetRefWindow(int planeID, VPP_WIN *win)
+{
+	return VPP_CA_GetRefWindow(planeID,
+				&win->x, &win->y, &win->width, &win->height);
+}

@@ -206,3 +206,13 @@ int __weak TZ_MV_VPPOBJ_GetBlockStatus(ENUM_VPP_BLOCK blkId, int blkSubID, int *
 {
 	return 0;
 }
+
+int __weak TZ_MV_VPPOBJ_GetDispWindow(int planeID, VPP_WIN *win, VPP_WIN_ATTR *attr)
+{
+	return 0;
+}
+
+int __weak TZ_MV_VPPOBJ_GetRefWindow(int planeID, VPP_WIN *win)
+{
+	return 0;
+}

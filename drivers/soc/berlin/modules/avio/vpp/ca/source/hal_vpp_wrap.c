@@ -562,6 +562,30 @@ int wrap_MV_VPPOBJ_GetBlockStatus(ENUM_VPP_BLOCK blkId, int blkSubID, int *statu
 	return Ret;
 }
 
+int wrap_MV_VPPOBJ_GetDispWindow(int planeID, VPP_WIN *win, VPP_WIN_ATTR *attr)
+{
+	HRESULT Ret = MV_VPP_OK;
+	DHUB_CTX *hDhubCtx = (DHUB_CTX *) avio_sub_module_get_ctx(AVIO_MODULE_TYPE_DHUB);
+
+	if (hDhubCtx->isTeeEnabled)
+		Ret = TZ_MV_VPPOBJ_GetDispWindow(planeID, win, attr);
+
+	return Ret;
+}
+
+int wrap_MV_VPPOBJ_GetRefWindow(int planeID, VPP_WIN *win)
+{
+	HRESULT Ret = MV_VPP_OK;
+	DHUB_CTX *hDhubCtx = (DHUB_CTX *) avio_sub_module_get_ctx(AVIO_MODULE_TYPE_DHUB);
+
+	if (hDhubCtx->isTeeEnabled)
+		Ret = TZ_MV_VPPOBJ_GetRefWindow(planeID, win);
+
+	return Ret;
+}
+
+EXPORT_SYMBOL(wrap_MV_VPPOBJ_GetDispWindow);
+EXPORT_SYMBOL(wrap_MV_VPPOBJ_GetRefWindow);
 EXPORT_SYMBOL(wrap_MV_VPP_InitVPPS);
 EXPORT_SYMBOL(wrap_MV_VPPOBJ_GetCPCBOutputResolution);
 EXPORT_SYMBOL(wrap_MV_VPPOBJ_GetResolutionDescription);
