@@ -104,6 +104,9 @@ static const struct m2m_scaler_fmt *m2m_scaler_find_fmt(u32 pixelformat)
 	const struct m2m_scaler_fmt *fmt;
 	unsigned int i;
 
+	if(pixelformat == V4L2_PIX_FMT_NV12)
+		pixelformat = V4L2_PIX_FMT_NV12M;
+
 	for (i = 0; i < ARRAY_SIZE(m2m_scaler_formats); i++) {
 		fmt = &m2m_scaler_formats[i];
 		if (fmt->pixelformat == pixelformat)
@@ -419,6 +422,9 @@ static int m2m_scaler_s_ctrl(struct v4l2_ctrl *ctrl)
 		ctx->io_mmu_buffer_output = ctrl->val;
 		dev_info(ctx->m2m_scaler_dev->dev, "io_mmu_buffer_output = %d\n",
 				ctx->io_mmu_buffer_output);
+		//force non-contiguous memory if output iommu is enabled
+		if (ctrl->val)
+			ctx->output_buffer_memory_type = NON_CONTIGOUS_MEMORY_TYPE;
 		break;
 	case V4L2_CID_IOMMU_CAPTURE_BUFFER:
 		ctx->io_mmu_buffer_capture = ctrl->val;
@@ -427,6 +433,11 @@ static int m2m_scaler_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 	case V4L2_CID_OUTPUT_BUFFER_TYPE:
 		ctx->output_buffer_memory_type = ctrl->val;
+		//force non-contiguous memory if output iommu is enabled
+		if(!ctrl->val && ctx->io_mmu_buffer_output) {
+			dev_warn(ctx->m2m_scaler_dev->dev, "fallback to non-contiguous memory\n");
+			ctx->output_buffer_memory_type = NON_CONTIGOUS_MEMORY_TYPE;
+		}
 		dev_info(ctx->m2m_scaler_dev->dev, "output buffer type = %d\n",
 				ctx->output_buffer_memory_type);
 		break;
@@ -716,7 +727,8 @@ static void m2m_scaler_check_contigous_memory_required(struct m2m_scaler_ctx *ct
 		struct v4l2_pix_format_mplane *pix_mp)
 {
 	if (ctx->output_buffer_memory_type == CONTIGOUS_MEMORY_TYPE &&
-			type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+			type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE &&
+			pix_mp->pixelformat == V4L2_PIX_FMT_NV12M) {
 		pix_mp->num_planes = 1;
 		pix_mp->pixelformat = V4L2_PIX_FMT_NV12;
 	}
@@ -734,7 +746,8 @@ static int m2m_scaler_enum_fmt(struct file *file, void *fh, struct v4l2_fmtdesc 
 	f->pixelformat = fmt->pixelformat;
 
 	if (ctx->output_buffer_memory_type == CONTIGOUS_MEMORY_TYPE &&
-			f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+			f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE &&
+			fmt->pixelformat == V4L2_PIX_FMT_NV12M) {
 		f->pixelformat = V4L2_PIX_FMT_NV12;
 	}
 
@@ -852,7 +865,7 @@ static int m2m_scaler_try_fmt_out_mp(struct file *file, void *fh, struct v4l2_fo
 		 */
 		format = m2m_scaler_find_fmt(pix_mp->pixelformat);
 		if (!format) {
-			dev_dbg(ctx->m2m_scaler_dev->dev, "Unknown format 0x%x\n",
+			dev_warn(ctx->m2m_scaler_dev->dev, "Unknown format 0x%x\n",
 					pix_mp->pixelformat);
 			m2m_scaler_g_fmt_mp(file, fh, fmt);
 			return ret;
@@ -901,7 +914,7 @@ static int m2m_scaler_try_fmt_cap_mp(struct file *file, void *fh, struct v4l2_fo
 	 */
 	format = m2m_scaler_find_fmt(pix_mp->pixelformat);
 	if (!format) {
-		dev_dbg(ctx->m2m_scaler_dev->dev, "Unknown format 0x%x\n",
+		dev_warn(ctx->m2m_scaler_dev->dev, "Unknown format 0x%x\n",
 				pix_mp->pixelformat);
 		m2m_scaler_g_fmt_mp(file, fh, fmt);
 		return ret;
@@ -966,8 +979,12 @@ static int m2m_scaler_s_fmt_mp(struct file *file, void *fh, struct v4l2_format *
 
 	/* Get pixel format details and validate */
 	frame->fmt = m2m_scaler_find_fmt(pix_mp->pixelformat);
-	if (!frame->fmt)
+	if (!frame->fmt) {
+		dev_warn(ctx->m2m_scaler_dev->dev,
+			"Unknown format 0x%x, fallback to default\n",
+			pix_mp->pixelformat);
 		frame->fmt = &m2m_scaler_formats[0];
+	}
 
 	/* Set frame parameters based on the pixel format */
 	frame->width = pix_mp->width;
