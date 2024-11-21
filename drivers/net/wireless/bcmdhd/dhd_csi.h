@@ -60,7 +60,7 @@
  * dhd_cfr_header_rev_1  \                              / syna_csi_header_v1
  * dhd_cfr_header_rev_2   --> syna_csi_common_header -->  syna_csi_header_v2
  * dhd_cfr_header_rev_3  /                              \      ...
- *     ...           /
+ *     ...              /
  */
 
 /* definition for structure and API between APP and driver */
@@ -86,9 +86,9 @@ enum syna_csi_format_type {
 	SYNA_CSI_FORMAT_Q13, /* (14,14,0) Q13 fixed point
 	                      * BCM4339/4345x/43013x
 	                      */
-	SYNA_CSI_FORMAT_Q9, /* (10,10,5) Q9 fixed point
-			       * BCM43711
-			       */
+	SYNA_CSI_FORMAT_Q9,  /* (10,10,5) Q9 fixed point
+	                      * BCM43711
+	                      */
 	SYNA_CSI_FORMAT_LAST
 };
 
@@ -98,25 +98,43 @@ enum syna_csi_format_type {
 #define _Q8_IMAGINARY_MA(t)    (0x000ff &((t)>> 5))
 #define _Q8_IMAGINARY_SI(t)    (0x00001 &((t)>>13))
 #define SYNA_CSI_DATA_Q8_REAL(t) \
-(  (  (0 < _Q8_REAL_SI(t)) \
-    ? (-1) \
-    : ( 1) \
-   ) \
- * ((int32)_Q8_REAL_MA(t)) \
+(((0 < _Q8_REAL_SI(t)) \
+	? (-1) \
+	: (1)) \
+	* ((int32)_Q8_REAL_MA(t)) \
 )
 #define SYNA_CSI_DATA_Q8_IMAGINARY(t) \
-(  (  (0 < _Q8_IMAGINARY_SI(t)) \
-    ? (-1) \
-    : ( 1) \
-   ) \
- * ((int32)_Q8_IMAGINARY_MA(t)) \
+(((0 < _Q8_IMAGINARY_SI(t)) \
+	? (-1) \
+	: (1)) \
+	* ((int32)_Q8_IMAGINARY_MA(t)) \
 )
 #define SYNA_CSI_DATA_Q8_EXP(t) \
-(   ((int8)(  0xf8 \
-            & ((t) << 3) \
-           ) \
-    ) \
- >> 3 \
+(((int8)(0xf8 \
+	& ((t) << 3))) \
+	>> 3 \
+)
+/* (10,10,5) Q9 floating point format */
+#define _Q9_REAL_MA(t)         (0x001ff &((t)>>15))
+#define _Q9_REAL_SI(t)         (0x00001 &((t)>>24))
+#define _Q9_IMAGINARY_MA(t)    (0x001ff &((t)>> 5))
+#define _Q9_IMAGINARY_SI(t)    (0x00001 &((t)>>14))
+#define SYNA_CSI_DATA_Q9_REAL(t) \
+(((0 < _Q9_REAL_SI(t)) \
+	? (-1) \
+	: (1)) \
+	* ((int32)_Q9_REAL_MA(t)) \
+)
+#define SYNA_CSI_DATA_Q9_IMAGINARY(t) \
+(((0 < _Q9_IMAGINARY_SI(t)) \
+	? (-1) \
+	: (1)) \
+	* ((int32)_Q9_IMAGINARY_MA(t)) \
+)
+#define SYNA_CSI_DATA_Q9_EXP(t) \
+(((int8)(0xf8 \
+	& ((t) << 3))) \
+	>> 3 \
 )
 /* (12,12,6) Q11 floating point format */
 #define _Q11_REAL_MA(t)         (0x007ff &((t)>>18))
@@ -124,51 +142,43 @@ enum syna_csi_format_type {
 #define _Q11_IMAGINARY_MA(t)    (0x007ff &((t)>> 6))
 #define _Q11_IMAGINARY_SI(t)    (0x00001 &((t)>>17))
 #define SYNA_CSI_DATA_Q11_REAL(t) \
-(  (  (0 < _Q11_REAL_SI(t)) \
-    ? (-1) \
-    : (1) \
-   ) \
- * ((int32)_Q11_REAL_MA(t)) \
+(((0 < _Q11_REAL_SI(t)) \
+	? (-1) \
+	: (1)) \
+	* ((int32)_Q11_REAL_MA(t)) \
 )
 #define SYNA_CSI_DATA_Q11_IMAGINARY(t) \
-(  (  (0 < _Q11_IMAGINARY_SI(t)) \
-    ? (-1) \
-    : (1) \
-   ) \
- * ((int32)_Q11_IMAGINARY_MA(t)) \
+(((0 < _Q11_IMAGINARY_SI(t)) \
+	? (-1) \
+	: (1)) \
+	* ((int32)_Q11_IMAGINARY_MA(t)) \
 )
 #define SYNA_CSI_DATA_Q11_EXP(t) \
-(   ((int8)(  0xfc \
-            & ((t) << 2) \
-           ) \
-    ) \
- >> 2 \
+(((int8)(0xfc \
+	& ((t) << 2))) \
+	>> 2 \
 )
 /* (13,13,0) Q12 fixed point data format */
 #define SYNA_CSI_DATA_Q12_REAL(t) \
-(   ((int32)(  0xfffc0000 \
-             & ((t) << 6)) \
-            ) \
- >> (13 + 6) \
+(((int32)(0xfff80000 \
+	& ((t) << 6))) \
+	>> (13 + 6) \
 )
 #define SYNA_CSI_DATA_Q12_IMAGINARY(t) \
-(   ((int32)(  0xfffc0000 \
-             & ((t) << 19)) \
-            ) \
- >> (0 + 19) \
+(((int32)(0xfff80000 \
+	& ((t) << 19))) \
+	>> (0 + 19) \
 )
 /* (14,14,0) Q13 fixed point data format */
 #define SYNA_CSI_DATA_Q13_REAL(t) \
-(   ((int32)(  0xfffc0000 \
-             & ((t) << 4)) \
-            ) \
- >> (14 + 4) \
+(((int32)(0xfffc0000 \
+	& ((t) << 4))) \
+	>> (14 + 4) \
 )
 #define SYNA_CSI_DATA_Q13_IMAGINARY(t) \
-(   ((int32)(  0xfffc0000 \
-             & ((t) << 18)) \
-            ) \
- >> (0 + 18) \
+(((int32)(0xfffc0000 \
+	& ((t) << 18))) \
+	>> (0 + 18) \
 )
 
 /* 8bits */
@@ -415,8 +425,8 @@ struct syna_csi_header_v1 {
 };
 
 #define SYNA_CSI_PKT_V1_TOTAL_LEN(ptr) \
-(  sizeof(struct syna_csi_header_v1) \
- + (((struct syna_csi_header_v1 *)(ptr))->data_length) \
+(sizeof(struct syna_csi_header_v1) \
+	+ (((struct syna_csi_header_v1 *)(ptr))->data_length) \
 )
 
 /* Version 2 'syna_csi_header' (8 bytes alignment for 64bit system) */
@@ -525,8 +535,8 @@ struct syna_csi_header_v2 {
 };
 
 #define SYNA_CSI_PKT_V2_TOTAL_LEN(ptr) \
-(  sizeof(struct syna_csi_header_v2) \
- + (((struct syna_csi_header_v2 *)(ptr))->data_length) \
+(sizeof(struct syna_csi_header_v2) \
+	+ (((struct syna_csi_header_v2 *)(ptr))->data_length) \
 )
 
 /* common header for transfering */
@@ -788,21 +798,22 @@ union dhd_cfr_header {
 	struct dhd_cfr_header_rev_3  header_rev_3;
 };
 #define CSI_CFG_PKT_LENGTH(pHeader) \
-( (CONST_CFR_HEADER_REVISION_0 == pHeader->header_rev_0.version) \
- ?(sizeof(struct dhd_cfr_header_rev_0) + ((pHeader)->header_rev_0.cfr_dump_length)) \
- :(CONST_CFR_HEADER_REVISION_1 == pHeader->header_rev_0.version) \
- ?(sizeof(struct dhd_cfr_header_rev_1) + ((pHeader)->header_rev_1.cfr_dump_length)) \
- :(CONST_CFR_HEADER_REVISION_2 == pHeader->header_rev_0.version) \
- ?(sizeof(struct dhd_cfr_header_rev_2) + ((pHeader)->header_rev_2.data_length)) \
- :(CONST_CFR_HEADER_REVISION_3 == pHeader->header_rev_0.version) \
- ?(sizeof(struct dhd_cfr_header_rev_3) + ((pHeader)->header_rev_3.data_length)) \
- :(0) \
+(\
+	(CONST_CFR_HEADER_REVISION_0 == pHeader->header_rev_0.version) \
+	?(sizeof(struct dhd_cfr_header_rev_0) + ((pHeader)->header_rev_0.cfr_dump_length)) \
+	:(CONST_CFR_HEADER_REVISION_1 == pHeader->header_rev_0.version) \
+	?(sizeof(struct dhd_cfr_header_rev_1) + ((pHeader)->header_rev_1.cfr_dump_length)) \
+	:(CONST_CFR_HEADER_REVISION_2 == pHeader->header_rev_0.version) \
+	?(sizeof(struct dhd_cfr_header_rev_2) + ((pHeader)->header_rev_2.data_length)) \
+	:(CONST_CFR_HEADER_REVISION_3 == pHeader->header_rev_0.version) \
+	?(sizeof(struct dhd_cfr_header_rev_3) + ((pHeader)->header_rev_3.data_length)) \
+	:(0) \
 )
 #define CSI_CFR_MAXIMUM_LENGTH(data_len) \
 	(sizeof(union dhd_cfr_header) + data_len)
 
-/* BW80 2x2 => 4bytes * 256subcarries * 2txstream * 2rxchain */
-#define CONST_CSI_DATA_BYTES_MAX          (CSI_CFR_MAXIMUM_LENGTH(256 *2 *2 *4))
+/* 11ax/HE BW80 2x2 => 4bytes * (256*4)subcarries * 2txstream * 2rxchain */
+#define CONST_CSI_DATA_BYTES_MAX          (CSI_CFR_MAXIMUM_LENGTH((256*4) *2 *2 *4))
 
 #define CONST_SYNA_SOCKET_HEADER_BYTES    (14 + 20 + 8)
 
@@ -842,14 +853,14 @@ struct csi_cfr_node {
 #define CONST_SYNA_CSI_CFR_NODE_LEN          sizeof(struct csi_cfr_node)  /* 112 */
 
 #define CONST_SYNA_CSI_CFR_NODE_LEN_WITH_COMMON_HEADER(ptr, data_length) \
-( \
-   CONST_SYNA_CSI_CFR_NODE_LEN + data_length \
+(\
+	CONST_SYNA_CSI_CFR_NODE_LEN + data_length \
 )
 
 #define SYNA_CSI_CFR_NODE_FREE_LEN(ptr) \
-( \
-   ((struct csi_cfr_node *)(ptr))->total_size \
- - CONST_SYNA_CSI_CFR_NODE_LEN \
+(\
+	((struct csi_cfr_node *)(ptr))->total_size \
+	- CONST_SYNA_CSI_CFR_NODE_LEN \
 )
 
 extern int dhd_csi_version(dhd_pub_t *dhdp, char *pBuf, uint length, bool is_set);

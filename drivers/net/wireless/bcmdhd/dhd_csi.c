@@ -60,15 +60,24 @@
 #include "bcmudp.h"
 #include "bcmdevs.h"
 
+/* For kernel < 3.12 */
+#ifndef list_last_entry
+#define list_last_entry(ptr, type, member) list_entry((ptr)->prev, type, member)
+#endif /* list_last_entry */
+
+#ifdef BCMDHDUSB
+#define dhd_bus_chip_id(dhdp)    0x0
+#endif /* BCMDHDUSB */
+
 #ifdef CSI_SUPPORT
 
 #define SYNA_ALIGN_BYTES      (sizeof(uint32))
 #define SYNA_ALIGN_PADDING    (SYNA_ALIGN_BYTES -1LL)
 #define SYNA_ALIGN_MASK       (~SYNA_ALIGN_PADDING)
 #define SYNA_ALIGN(value) \
-( \
-   (SYNA_ALIGN_PADDING + ((long long int)(value))) \
- & SYNA_ALIGN_MASK \
+(\
+	(SYNA_ALIGN_PADDING + ((long long int)(value))) \
+	& SYNA_ALIGN_MASK \
 )
 
 #define SYNA_SOCKET_PORT_DEFAULT           (9999)
@@ -320,14 +329,14 @@ static int dhd_csi_data_output_common_to_v2(struct csi_cfr_node *ptr)
 	return ret;
 }
 
-int dhd_csi_data_output_convert(dhd_pub_t *dhdp, struct csi_cfr_node *ptr)
+static int dhd_csi_data_output_convert(dhd_pub_t *dhdp, struct csi_cfr_node *ptr)
 {
 	int    ret = BCME_OK;
 
 	DHD_INFO(("%s: will convert common header version to version %d\n",
 	          __func__, dhdp->csi_header_output_version));
 
-	if (   CONST_SYNA_CSI_COMMON_HEADER_VERSION
+	if (CONST_SYNA_CSI_COMMON_HEADER_VERSION
 	    != dhdp->csi_header_output_version) {
 		switch (dhdp->csi_header_output_version) {
 			case CONST_SYNA_CSI_HEADER_VERSION_V1:
@@ -367,7 +376,7 @@ static int dhd_csi_data_queue_notify(dhd_pub_t *dhdp, const char * func, int lin
 		struct bcmudp_hdr   *pUDP = NULL;
 		int                  len = 0;
 
-		if (   (!ptr->length_data_remain)
+		if ((!ptr->length_data_remain)
 		    || (SYNA_CSI_DATA_MODE_UDP_SOCKET != ptr->send_manner)) {
 			continue;
 		}
@@ -566,7 +575,7 @@ static int dhd_csi_data_append(dhd_pub_t *dhdp, struct csi_cfr_node *ptr,
 		       pData, append_len);
 		ptr->length_data_received += append_len;
 
-		if (   (!error_status)
+		if ((!error_status)
 		    && (!remain_length)
 		    && (pEntry->data_checksum)) {
 			uint16  data_checksum = 0;
@@ -966,10 +975,8 @@ static int dhd_csi_data_input_revision2(dhd_pub_t *dhdp, const wl_event_msg_t *e
 	if (-1 != dhdp->packet_global_id_last) {
 		uint32  delta = 0;
 
-		delta =   (  (pCFR->global_id + 0x10000UL)
-		           - dhdp->packet_global_id_last
-		          )
-		        & 0xFFFFUL;
+		delta = ((pCFR->global_id + 0x10000UL) -
+			dhdp->packet_global_id_last) & 0xFFFFUL;
 		if (!delta) {
 			DHD_ERROR(("%s-%d: ***Warning, duplicate packet,"
 			           " id=%d\n",
@@ -1108,10 +1115,9 @@ static int dhd_csi_data_input_revision3(dhd_pub_t *dhdp, const wl_event_msg_t *e
 	if (-1 != dhdp->packet_global_id_last) {
 		uint32  delta = 0;
 
-		delta =   (  (pCFR->global_id + 0x10000UL)
-		           - dhdp->packet_global_id_last
-		          )
-		        & 0xFFFFUL;
+		delta = ((pCFR->global_id + 0x10000UL)
+			- dhdp->packet_global_id_last)
+			& 0xFFFFUL;
 		if (!delta) {
 			DHD_ERROR(("%s-%d: ***Warning, duplicate packet,"
 			           " id=%d\n",
@@ -1479,7 +1485,7 @@ int dhd_csi_config(dhd_pub_t *dhdp, char *pBuf, uint length, bool is_set)
 		}
 
 		/* skip if no more parameter */
-		if (!pRX_config->data_version) {
+		if ((length < (sizeof(uint32)+1)) || (!pRX_config->data_version))  {
 			goto done;
 		}
 
@@ -1490,7 +1496,8 @@ int dhd_csi_config(dhd_pub_t *dhdp, char *pBuf, uint length, bool is_set)
 			           pRX_config->data_header_version_output));
 			ret = BCME_BADOPTION;
 			goto done;
-		} else if (CONST_SYNA_CSI_HEADER_VERSION_V1 > pRX_config->data_header_version_output) {
+		} else if (CONST_SYNA_CSI_HEADER_VERSION_V1 >
+			pRX_config->data_header_version_output) {
 			dhdp->csi_header_output_version = CONST_SYNA_CSI_HEADER_VERSION_V1;
 		} else {
 			dhdp->csi_header_output_version = pRX_config->data_header_version_output;
@@ -1511,10 +1518,12 @@ int dhd_csi_config(dhd_pub_t *dhdp, char *pBuf, uint length, bool is_set)
 		}
 	} else {
 		pRX_config->mode = dhdp->csi_data_send_manner;
-		pRX_config->data_version = TRUE;
-		pRX_config->data_header_version_output = dhdp->csi_header_output_version;
-		pRX_config->ip   = dhdp->csi_notify_ip;
-		pRX_config->port = dhdp->csi_notify_port;
+		if ((length > sizeof(uint32))) {
+			pRX_config->data_version = TRUE;
+			pRX_config->data_header_version_output = dhdp->csi_header_output_version;
+			pRX_config->ip   = dhdp->csi_notify_ip;
+			pRX_config->port = dhdp->csi_notify_port;
+		}
 	}
 
 done:
