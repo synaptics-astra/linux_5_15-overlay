@@ -66,6 +66,7 @@ struct m2m_scaler_ctx {
 	bool                        ctrls_rdy;
 	struct mutex                lock;
 	struct completion           work_done;
+	u8                          cropping_enable;
 };
 
 /**

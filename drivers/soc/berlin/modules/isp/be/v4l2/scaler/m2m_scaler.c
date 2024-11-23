@@ -28,6 +28,9 @@
 #define SCALER_OUTPUT_DEF_WIDTH         1920
 #define SCALER_OUTPUT_DEF_HEIGHT        1080
 
+#define SCALER_DEF_WIDTH_4K             3840
+#define SCALER_DEF_HEIGHT_4K            2160
+
 #define SCALER_CAPTURE_DEF_WIDTH        640
 #define SCALER_CAPTURE_DEF_HEIGHT       480
 
@@ -1176,6 +1179,8 @@ static int m2m_scaler_s_selection(struct file *file, void *fh,
 		*in = out;
 	}
 
+	ctx->cropping_enable = 1;
+
 	dev_info(ctx->m2m_scaler_dev->dev,
 			"crop: %dx%d@(%d,%d) vs frame: %dx%d\n",
 			out.width, out.height, out.left, out.top,
@@ -1183,6 +1188,50 @@ static int m2m_scaler_s_selection(struct file *file, void *fh,
 
 	frame->crop = out;
 	return 0;
+}
+
+static int m2m_scaler_streamon(struct file *file, void *priv,
+		enum v4l2_buf_type type)
+{
+	struct v4l2_fh *fh = file->private_data;
+	struct m2m_scaler_ctx *ctx = fh_to_ctx(fh);
+
+	/* DNS block doesn't support color conversion if src fromat and
+	 * dst format is different  then send error while streaming
+	 */
+	if (ctx->src.fmt->pixelformat != ctx->dst.fmt->pixelformat) {
+		dev_err(ctx->m2m_scaler_dev->dev, "%s: No color conversion src fmt %d dst fmt %d\n",
+			__func__, ctx->src.fmt->pixelformat, ctx->dst.fmt->pixelformat);
+		return -EINVAL;
+	}
+
+	/* DNS block supports Upscale only in output path, not in capture.
+	 * Upscaling is only allowed when crop is enabled. else send an error while streamon
+	 */
+	if ((type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE && ctx->cropping_enable == 0) &&
+		(ctx->src.width < ctx->dst.width || ctx->src.height < ctx->dst.height)) {
+		dev_err(ctx->m2m_scaler_dev->dev, "%s: No up Scaling src w=%dxh=%d dst w=%dxh=%d",
+			__func__, ctx->src.width, ctx->src.height, ctx->dst.width, ctx->dst.height);
+		return -EINVAL;
+	}
+
+	/* DNS block doesn't support SRC  beyond 3840x2160 */
+	if ((ctx->src.width > SCALER_DEF_WIDTH_4K) ||
+			(ctx->src.height > SCALER_DEF_HEIGHT_4K)) {
+		dev_err(ctx->m2m_scaler_dev->dev, "%s: src not allowed w=%d src h=%d\n",
+				__func__, ctx->src.width, ctx->src.height);
+		return -EINVAL;
+	}
+
+	/* DNS block doesn't support DST beyond 1920x1080 */
+	if ((ctx->dst.width > SCALER_OUTPUT_DEF_WIDTH) ||
+			 (ctx->dst.height > SCALER_OUTPUT_DEF_HEIGHT)) {
+		dev_err(ctx->m2m_scaler_dev->dev, "%s: scaling not allowed w=%d dst h=%d\n",
+				__func__, ctx->dst.width, ctx->dst.height);
+		return -EINVAL;
+	}
+
+	return v4l2_m2m_streamon(file, fh->m2m_ctx, type);
 }
 
 static const struct v4l2_ioctl_ops scaler_ioctl_ops = {
@@ -1204,7 +1253,7 @@ static const struct v4l2_ioctl_ops scaler_ioctl_ops = {
 	.vidioc_qbuf                    = m2m_scaler_ioctl_qbuf,
 	.vidioc_dqbuf                   = v4l2_m2m_ioctl_dqbuf,
 	.vidioc_prepare_buf             = v4l2_m2m_ioctl_prepare_buf,
-	.vidioc_streamon                = v4l2_m2m_ioctl_streamon,
+	.vidioc_streamon                = m2m_scaler_streamon,
 	.vidioc_streamoff               = v4l2_m2m_ioctl_streamoff,
 	.vidioc_subscribe_event         = v4l2_ctrl_subscribe_event,
 	.vidioc_unsubscribe_event       = v4l2_event_unsubscribe,
@@ -1269,6 +1318,7 @@ static int m2m_scaler_open(struct file *file)
 	/* Set default formats for source and destination */
 	ctx->src = scaler_output_dflt_fmt;
 	ctx->dst = scaler_capture_dflt_fmt;
+	ctx->cropping_enable = 0;
 
 	/* Setup the device context for mem2mem mode */
 	ctx->fh.m2m_ctx = v4l2_m2m_ctx_init(scaler->m2m.m2m_dev, ctx,
