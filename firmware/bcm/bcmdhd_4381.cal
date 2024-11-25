@@ -1,9 +1,9 @@
-# bcm4381 A1 FCBGA eval board, iPA/iLNA version.
-# nvram copied and edited from bcm94389a0fcpagbe.txt
+# bcm4381 A2 WLBGA eval board, iPA/iLNA version.
+# nvram copied and edited from bcm94381fcpagb_p203.txt
 # SSID generated using Alberto's boardssid.py script:
 #********************SUMMARY********************
-#Board Name: bcm94381fcpagb
-#SSID: 0x09e0
+#Board Name: bcm94381wlpagbi
+#SSID: 0x0a33
 #macmid: 0x0461
 #Successfully made SSID entry in sromdefs.tcl.
 #Successfully made macmid entry in sromdefs.tcl.
@@ -28,8 +28,8 @@ NVRAMRev=$Rev: 884954 $
 # lines of an svn keyword line will cause patching errors in precommit.
 #
 sromrev=11
-boardrev=0x1203
-boardtype=0x09e0
+boardrev=0x1302
+boardtype=0x0a33
 boardflags=0x00400001
 boardflags2=0x00800000
 boardflags3=0x40002100
@@ -37,7 +37,7 @@ boardflags3=0x40002100
 macaddr=00:90:4c:c5:15:39
 #jtag_irw=38
 #Regulatory specific
-ccode=XZ
+ccode=US
 regrev=0
 
 # Board specific
@@ -73,7 +73,6 @@ rxgains5gmtrelnabypa0=1
 rxgains5ghelnagaina0=0
 rxgains5ghtrisoa0=0
 rxgains5ghtrelnabypa0=1
-
 #Feloss related
 rxgains2gfelossa0=1
 rxgains5gfelossa0=1
@@ -137,10 +136,10 @@ cckdigfilttype=4
 
 # energy detect threshold
 ed_thresh2g=-63
-ed_thresh5g=-63
+ed_thresh5g=-65
 # energy detect threshold for EU
 eu_edthresh2g=-63
-eu_edthresh5g=-63
+eu_edthresh5g=-65
 
 # --- PAPD Cal related params ----
 papd_skip=0
@@ -149,16 +148,17 @@ txwbpapden=0 # 0:NBPAPD 1:WBPAPD
 nb_eps_offset=0,0,475,0
 nb_bbmult=0,0,0,0
 nb_papdcalidx=0,0,8,0,8
+papd_rsttone=1
 nb_txattn=0,0,1,0
 nb_rxattn=0,0,1,0
 nb_eps_stopidx=63
-epsilonoff_5g20_c0=2,2,1,1
-epsilonoff_5g40_c0=2,2,1,1
-epsilonoff_5g80_c0=2,2,2,2
+epsilonoff_5g20_c0=-2,-1,0,1
+epsilonoff_5g40_c0=-1,-1,1,1
+epsilonoff_5g80_c0=0,0,2,2
 epsilonoff_2g20_c0=0
 epsilonoff_2g40_c0=1
-epsilonoff_6g20_c0=1,1,1,1,1,1
-epsilonoff_6g40_c0=1,1,1,1,2,2
+epsilonoff_6g20_c0=1,1,1,1,2,2
+epsilonoff_6g40_c0=1,2,2,2,3,3
 epsilonoff_6g80_c0=2,2,2,2,3,3
 
 # Tempsense Related
@@ -180,9 +180,9 @@ olpc_anchor6g=60
 olpc_thresh2g=72
 olpc_anchor2g=72
 olpc_thresh2g_hi=0x7f7f
-hwolpc_offset_c0=0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+hwolpc_offset_c0=0x00000300,0x00FEFEFD,0x00FEFEFD,0x00FEFEFD,0x00FEFEFD
 hwolpc_offset_c1=0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
-hwolpc_offset6g_c0=0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
+hwolpc_offset6g_c0=0xfefefefe,0xfefefefe,0xfefefefe,0xfefefefe,0xfefefefe,0xfefefefe
 hwolpc_offset6g_c1=0x00000000,0x00000000,0x00000000,0x00000000,0x00000000,0x00000000
 
 # PA and tssi related
@@ -197,10 +197,10 @@ paparambwver=3
 AvVmid_c0=4,110,4,90,4,80,4,85,4,80
 AvVmid_6g_c0=4,85,4,80,6,50,6,50,6,40,5,65
 
-pa2gccka0=-146,7258,-858
-pa2ga0=-10,7231,-618
-pa5ga0=-187,6263,-731,-197,6218,-738,-199,6290,-752,-198,6157,-731
-pa6ga0=-179,6542,-754,-200,6477,-767,-198,6368,-753,-198,6248,-736,-213,6150,-740,-220,6210,-758
+pa2gccka0=-206,5900,-765
+pa2ga0=-140,6512,-761
+pa5ga0=-228,5363,-670,-225,5646,-697,-226,6010,-739,-224,6602,-802
+pa6ga0=-228,6867,-846,-219,6842,-824,-213,6755,-807,-207,6727,-793,-209,6586,-781,-206,6609,-777
 
 # Max power and offsets
 powoffs2gtna0=0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -211,11 +211,12 @@ maxp5ga0=72,72,72,72
 maxp6ga0=72,72,72,72,72,72
 cckpwroffset0=2
 pdoffset2g40mvalid=0
-pdoffset2g40ma0=0x3
+pdoffset2g40ma0=0x2
 pdoffset40ma0=0x0000
-pdoffset80ma0=0x0000
-pdoffset6g40ma0=0xEE0000
-pdoffset6g80ma0=0xE000EE
+pdoffset80ma0=0x00FF
+pdoffset6g40ma0=0x0F0000
+pdoffset6g80ma0=0x0001FF
+#slice/1/pdoffset20mRU_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 pdoffset20mRU_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 pdoffset40mRU_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 pdoffset80mRUset1_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -224,24 +225,23 @@ pdoffset6g20mRU_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 pdoffset6g40mRU_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 pdoffset6g80mRUset1_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 pdoffset6g80mRUset2_c0=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-
-cckbw202gpo=0x4400
-cckbw20ul2gpo=0x4400
+cckbw202gpo=0x4422
+cckbw20ul2gpo=0x4422
 dot11agofdmhrbw202gpo=0xAA88
 mcsbw202gpo=0xCA886664
 mcsbw402gpo=0xCA886664
 mcs1024qam2gpo=0xEEEE
-ofdmlrbw202gpo=0x0
+ofdmlrbw202gpo=0x0022
 
-mcsbw205glpo=0xCA660000
-mcsbw205gmpo=0xCA660000
+mcsbw205glpo=0xCA861111
+mcsbw205gmpo=0xCA760000
 mcsbw205ghpo=0xCA660000
-mcsbw405glpo=0xCA660000
-mcsbw405gmpo=0xCA660000
+mcsbw405glpo=0xCA862222
+mcsbw405gmpo=0xCA761111
 mcsbw405ghpo=0xCA660000
-mcsbw805glpo=0xCA660000
-mcsbw805gmpo=0xCA660000
-mcsbw805ghpo=0xCA660000
+mcsbw805glpo=0xCA766666
+mcsbw805gmpo=0xCA664444
+mcsbw805ghpo=0xCA661111
 mcs1024qam5glpo=0xEEEEEE
 mcs1024qam5gmpo=0xEEEEEE
 mcs1024qam5ghpo=0xEEEEEE
@@ -253,7 +253,6 @@ mcslr5ghpo=0x0
 powoffs5g20mtna0=0,0,0,0,0,0,0
 powoffs5g40mtna0=0,0,0,0,0
 powoffs5g80mtna0=0,0,0,0,0
-
 ## 6G related PPR params
 mcsbw206gb1po=0xCA660000
 mcsbw406gb1po=0xCA660000
@@ -343,56 +342,71 @@ ruppr6g80qam64=0x28A5294A
 ruppr6g80qam256=0x30C6318C
 ruppr6g80qam1024=0x49294A52
 
-#OOB params
+#OOB params for PCIe
 #device_wake_opt=1
 host_wake_opt=0
 #ds_hc_enable=0
 
 # SWCTRL Related
-swctrlmap_5g=0x00000000,0x00000008,0x00000000,0x000000,0x3FF
+swctrlmap_5g=0x00000000,0x00040004,0x00000000,0x000000,0x3FF
 swctrlmapext_5g=0x00000000,0x00000000,0x00000000,0x000000,0x000
-swctrlmap_6g=0x00000000,0x00000008,0x00000000,0x000000,0x3FF
+swctrlmap_6g=0x00000000,0x00040004,0x00000000,0x000000,0x3FF
 swctrlmapext_6g=0x00000000,0x00000000,0x00000000,0x000000,0x000
 
-swctrlmap_2g=0x00000009,0x00000003,0x00000001,0x000000,0xFF
+swctrlmap_2g=0x00050005,0x00030003,0x00010001,0x000000,0xFF
 swctrlmapext_2g=0x00000000,0x00000000,0x00000000,0x000000,0x000
 fem_table_init_val=0x00000000,0x00000000
 fem_table_init_val_ext=0x00000000,0x00000000
-clb5gslice0core0=0x8
+clb5gslice0core0=0x4
 clb2gslice0core0=0x3
 ###Comment out BT section for initial bringup
 #BT Coex
 btc_mode=1
 btc_prisel_ant_mask=0
-clb_swctrl_smask_ant0=0xff
+clb_swctrl_smask_ant0=0x37
 
 # Fem bkoff param
 rxgains2gbkoffa0=0
 rxgains5gbkoffa0=0
 
-# Base K Values (For the VHT case 5G 80/40/20/2G20)
-proxd_basekival=35701,34561,36350,36371
-proxd_basektval=35701,34561,36350,36371
+# Base K Values (For the VHT case 5G80/40/20/2G20)
+proxd_basekival=36013,34869,36520,36388
+proxd_basektval=36013,34869,36520,36388
 # Offsets across channels (Upper nibble for target, lower nibble for initiator - saved in hex)
-proxd_80mkval=0x0f0f,0x0d0d,0x0101,0x0101,0x0101,0x0101,0x0000
-proxd_40mkval=0x2f2f,0x1a1a,0,0,0,0,0,0,0,0,0x0000,0x0101
-proxd_20mkval=0x2c27,0x2424,0x2d2d,0x1616,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0x1f1f,0x2020,0x2d2d,0x0505,0x0000
-proxd_2gkval=0x0017,0x0009,0x000a,0x000d,0x0016,0x0016,0x0012,0x0002,0x0004,0x0000,0x0007,0x0013,0x0002,0
+proxd_160mkval=0x0c0c,0x0000
+proxd_80mkval=0x0d0d,0x1111,0x0606,0x0404,0x0000,0x0101
+proxd_40mkval=0x1e1e,0x1b1b,0x1616,0x1515,0x0b0b,0x0808,0x0808,0x0606,0x0404,0x0000,0x1818,0x0000
+proxd_20mkval=0x3030,0x3333,0x2a2a,0x2f2f,0x2626,0x2c2c,0x2222,0x2929,0x1616,0x1d1d,0x1313,0x2a2a,0x1212,0x1818,0x1010,0x1717,0x0b0b,0x1515,0x0c0c,0x1313,0x2929,0x3131,0x2424,0x0000,0x0404
+proxd_2gkval=0x397,0x55,0x24,0x0,0x47,0x50,0x1,0x3e,0x45,0x50,0x354,0x38a,0x392,0
 # Offsets across frame formats @ Initiator
 # Only for non-VHT frame (Leg6, Leg non-6, mcs0, non-mcs0)
 # Delta between the base values are adjusted here
-proxdi_rate80m=2681,7958,0,0
-proxdi_rate40m=1507,7454,72,49
-proxdi_rate20m=2234,7752,82,80
-proxdi_rate2g=2283,2281,-5,-5
+proxdi_rate160m=2424,7953,0,0
+proxdi_rate80m=2713,7954,0,0
+proxdi_rate40m=1648,7549,12,13
+proxdi_rate20m=2312,7750,66,62
+proxdi_rate2g=2250,7739,68,77
 proxdi_ack=0,0,0,0
 # Offsets across frame formats @ Responder
-proxdt_rate80m=2681,7958,0,0
-proxdt_rate40m=1507,7454,72,49
-proxdt_rate20m=2234,7752,82,80
-proxdt_rate2g=2283,2281,-5,-5
+proxdt_rate160m=2424,7953,0,0
+proxdt_rate80m=2713,7954,0,0
+proxdt_rate40m=1648,7549,12,13
+proxdt_rate20m=2312,7750,66,62
+proxdt_rate2g=2250,7739,68,77
 proxdt_ack=0,0,0,0
 # Offsets for sub-bands (VHT, Leg6, Leg non-6, mcs0, non-mcs0)
-proxd_sub80m20m=35701,33020,27743,0,0
-proxd_sub80m40m=35701,33020,27743,0,0
-proxd_sub40m20m=34561,33054,27107,34489,34512
+proxd_sub160m80m=-20,-13,-19,0,0
+proxd_sub160m40m=980,-68,659,0,0
+proxd_sub160m20m=1640,79,1252,0,0
+proxd_sub80m40m=968,-83,656,0,0
+proxd_sub80m20m=1642,75,1334,0,0
+proxd_sub40m20m=186,-315,149,174,174
+# OOB Enabled for SDIO
+#sd_gpout=0
+#sd_gpval=0
+#sd_oobonly=1
+#muxenab=0x10
+
+wlbga_mil_war=1
+wrssi_offset_ovr=3,3
+tia_cmfb_zero_comp=7

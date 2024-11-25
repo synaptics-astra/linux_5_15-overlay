@@ -2,7 +2,10 @@
 # syn43711 WLBGA SDIO reference board, iPA/iLNA version
 # nvram copied and edited from syn943711wlpagbi_p100 //
 # syn943711wlsagbil_p100.txt
-#
+# AP6611S_NVRAM_V1.1_20240410
+# syn43711 WLBGA SDIO reference board, iPA/iLNA version.
+# nvram copied and edited from syn943711wlsagbil_p101.txt //
+# syn943711wlsagbil_p200.txt#
 # ********************SUMMARY********************
 # Board Name: syn943711wlsagbil_p100
 # SSID: 0x0a74
@@ -23,7 +26,7 @@ macaddr=00:90:4c:12:d0:01
 jtag_irw=38
 
 # Regulatory specific
-ccode=XZ
+ccode=US
 regrev=0
 
 # Ant related
@@ -60,8 +63,31 @@ rxgains5ghtrisoa0=0
 rxgains5ghtrelnabypa0=0
 
 # RSSI related
-rssicorrnorm_c0=7,7
-rssicorrnorm5g_c0=6,6,6,6,5,6,7,5,5,7,5,6
+#rssicorrnorm_c0=7,7
+#rssicorrnorm5g_c0=8,8,8,8,7,8,8,6,6,7,5,6
+#rssicorrnorm6g_c0=9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9
+
+
+# HWRSSI related
+rssi_cal_rev=1
+rxgaincal_rssical=1
+gain_cal_temp=31
+rssi_cal_freq_grp_2g=0x08,0x01,0x91,0x2a,0x23,0xb3,0xc4
+rssi_delta_2gb0=8,8,8,8,4,4,4,4
+rssi_delta_2gb1=8,8,8,8,4,4,4,4
+rssi_delta_2gb2=8,8,8,8,4,4,4,4
+rssi_delta_2gb3=8,8,8,8,4,4,4,4
+rssi_delta_2gb4=8,8,8,8,4,4,4,4
+rssi_delta_5gl=18,18,18,18,16,16,16,16,18,18,18,18
+rssi_delta_5gml=12,12,12,12,12,12,12,12,10,10,10,10
+rssi_delta_5gmu=12,12,12,12,8,8,8,8,10,10,10,10
+rssi_delta_5gh=8,8,8,8,8,8,8,8,10,10,10,10
+rssi_delta_6gb0=12,12,12,12,8,8,8,8,8,8,8,8
+rssi_delta_6gb1=12,12,12,12,8,8,8,8,8,8,8,8
+rssi_delta_6gb2=12,12,12,12,8,8,8,8,8,8,8,8
+rssi_delta_6gb3=8,8,8,8,8,8,8,8,6,6,6,6
+rssi_delta_6gb4=8,8,8,8,4,4,4,4,6,6,6,6
+rssi_delta_6gb5=8,8,8,8,4,4,4,4,6,6,6,6
 
 # TSSI related
 extpagain2g=2
@@ -74,14 +100,17 @@ lowpowerrange2g=0
 lowpowerrange5g=0
 low_adc_rate_en=1
 paparambwver=3
-AvVmid_c0=2,127,4,92,4,91,4,91,4,94
-AvVmid_6g_c0=4,94,4,94,4,94,4,94,4,94,4,94
+AvVmid_c0=3,122,5,96,5,95,5,96,4,107
+AvVmid_6g_c0=5,102,5,93,5,96,5,94,5,104,5,105
 
 # PA parameters
-pa2gccka0=78,12527,-1325
-pa2ga0=54,9951,-1012
-pa5ga0=1,7721,-806,22,7818,-796,-77,7151,-795,-80,7154,-792
-pa6ga0=-98,6920,-775,-81,7043,-783,-89,7040,-789,-83,7048,-786,-52,7212,-782,72,7911,-761
+pa2gccka0=16,10091,-1054
+
+pa2ga0=-9,8185,-834
+#pa5ga0=131,7758,-723,131,7788,-727,56,7538,-739,272,9973,-888
+#pa6ga0=319,8199,-594,182,7194,-656,20,6583,-706,-41,6607,-726,-32,6827,-734,59,7183,-708
+pa5ga0=22,7109,-707,34,7082,-694,50,7134,-694,-10,7646,-793
+pa6ga0=-46,6742,-712,-20,6801,-698,52,7040,-667,76,6985,-644,84,6887,-649,53,6815,-655
 
 # MISC Core related
 bandcap=7
@@ -108,25 +137,26 @@ temps_period=15
 temps_hysteresis=15
 
 # Max power and offsets
-maxp2ga0=70
-maxp5ga0=50,50,50,50
+maxp2ga0=85
+maxp5ga0=70,70,70,70
 cckpwroffset0=2
-powoffs2gtna0=0,0,0,0,0,0,0,0,0,0,0,0,0,0
-pdoffset40ma0=0x5256
-pdoffset80ma0=0x6655
-pdoffset6g40ma0=0x444444
-pdoffset6g80ma0=0x555555
+powoffs2gtna0=1,0,0,0,0,0,0,0,0,0,0,0,0,0
+pdoffset40ma0=0x4442
+pdoffset80ma0=0x6442
+pdoffset6g40ma0=0x000000
+pdoffset6g80ma0=0x222222
 
 # HWOLPC
 disable_olpc=0
-olpc_thresh2g=44
+olpc_thresh2g=40
 olpc_anchor2g=52
-olpc_thresh5g=44
+olpc_thresh5g=40
 olpc_anchor5g=52
 olpc_thresh6g=40
-olpc_anchor6g=48
-hwolpc_offset_c0=2,-2,-6,-6,-6
-hwolpc_offset6g_c0=-6,-4,-5,-5,-6,-5
+olpc_anchor6g=52
+hwolpc_offset_c0=1,-1,-1,-1,-1
+hwolpc_offset6g_c0=4,4,4,4,4,4
+
 
 # 5G power offset per channel for band edge channel
 powoffs5g20mtna0=0,0,0,0,0,0,0
@@ -135,25 +165,25 @@ powoffs5g80mtna0=0,0,0,0,0
 mcs11poexp=0
 
 # 2G/5G SU Power Per Rate
-cckbw202gpo=0X2222
-cckbw20ul2gpo=0X2222
-mcsbw202gpo=0xA9886433
-mcsbw402gpo=0x44000000
-dot11agofdmhrbw202gpo=0x7755
-ofdmlrbw202gpo=0x0022
-mcsbw205glpo=0x87421111
-mcsbw405glpo=0xA8421111
-mcsbw805glpo=0xA8421111
-mcsbw205gmpo=0x87421111
-mcsbw405gmpo=0xCA422222
-mcsbw805gmpo=0xA8421111
-mcsbw205ghpo=0x87421111
-mcsbw405ghpo=0xCA422222
-mcsbw805ghpo=0x98421111
-mcs1024qam2gpo=0x7777
-mcs1024qam5glpo=0xFFDDDD
-mcs1024qam5gmpo=0xFFFFFF
-mcs1024qam5ghpo=0xFFFFFF
+cckbw202gpo=0x1111
+cckbw20ul2gpo=0x1111
+mcsbw202gpo=0xba964222
+mcsbw402gpo=0xba964222
+dot11agofdmhrbw202gpo=0x5533
+ofdmlrbw202gpo=0x0011
+mcsbw205glpo=0x97422222
+mcsbw405glpo=0xB8533333
+mcsbw805glpo=0xB8533333
+mcsbw205gmpo=0x97422222
+mcsbw405gmpo=0xB8533333
+mcsbw805gmpo=0xB8533333
+mcsbw205ghpo=0x97422222
+mcsbw405ghpo=0xA8522222
+mcsbw805ghpo=0xB8522222
+mcs1024qam2gpo=0xffff
+mcs1024qam5glpo=0xFFdddd
+mcs1024qam5gmpo=0xFFDDDD
+mcs1024qam5ghpo=0xFFEECC
 mcs1024qam5gx1po=0xFFFFFF
 mcs1024qam5gx2po=0xFFFFFF
 mcs8poexp=0
@@ -161,31 +191,31 @@ mcs9poexp=0
 mcs10poexp=0
 
 # 6G SU Power Per Rate
-maxp6ga0=50,50,50,50,50,48
-mcsbw206gb1po=0xEA855555
-mcsbw406gb1po=0xEA855555
-mcsbw806gb1po=0xE9652222
-mcsbw206gb2po=0xEA855555
-mcsbw406gb2po=0xEA855555
-mcsbw806gb2po=0xE9652222
-mcsbw206gb3po=0xEA855555
-mcsbw406gb3po=0xEA855555
-mcsbw806gb3po=0xE9652222
-mcsbw206gb4po=0xEA855555
-mcsbw406gb4po=0xEA855555
-mcsbw806gb4po=0xE9652222
-mcsbw206gb5po=0xEA855555
-mcsbw406gb5po=0xEA855555
-mcsbw806gb5po=0xE9652222
-mcsbw206gb6po=0xCA964444
-mcsbw406gb6po=0xBA633333
-mcsbw806gb6po=0xE9652221
-mcs1024qam6gb1po=0xFFFFFF
-mcs1024qam6gb2po=0xFFFFFF
-mcs1024qam6gb3po=0xFFFFFF
-mcs1024qam6gb4po=0xFFFFFF
-mcs1024qam6gb5po=0xFFFFFF
-mcs1024qam6gb6po=0xFFFFFF
+maxp6ga0=67,67,67,67,66,66
+mcsbw206gb1po=0xC8755555
+mcsbw406gb1po=0xCB966666
+mcsbw806gb1po=0xDCA55555
+mcsbw206gb2po=0xCB966666
+mcsbw406gb2po=0xCB977777
+mcsbw806gb2po=0xDCA55555
+mcsbw206gb3po=0xA9755555
+mcsbw406gb3po=0xDCA66666
+mcsbw806gb3po=0xDCA55555
+mcsbw206gb4po=0xA9744444
+mcsbw406gb4po=0xDBA66666
+mcsbw806gb4po=0xDCA55555
+mcsbw206gb5po=0xA9755555
+mcsbw406gb5po=0xDB966666
+mcsbw806gb5po=0xDCA55555
+mcsbw206gb6po=0xA9755555
+mcsbw406gb6po=0xDB666666
+mcsbw806gb6po=0xDCA55555
+mcs1024qam6gb1po=0xFFFFEE
+mcs1024qam6gb2po=0xFFFFEE
+mcs1024qam6gb3po=0xFFFFEE
+mcs1024qam6gb4po=0xFFFFEE
+mcs1024qam6gb5po=0xFFFFDD
+mcs1024qam6gb6po=0xFFFFDD
 
 #OOB params
 #device_wake_opt=1
@@ -199,7 +229,7 @@ swctrlmap_5g=0x00000002,0x00000008,0x00000002,0x000000,0x3FF
 swctrlmapext_5g=0x00000000,0x00000000,0x00000000,0x000000,0x000
 swctrlmap_6g=0x00000002,0x00000008,0x00000002,0x000000,0x3FF
 swctrlmapext_6g=0x00000000,0x00000000,0x00000000,0x000000,0x000
-clb2gslice0core0=0x014
+clb2gslice0core0=0x016
 clb2gslice1core0=0x000
 clb5gslice0core0=0xA
 clb5gslice1core0=0x000
@@ -207,7 +237,8 @@ clb5gslice1core0=0x000
 #BT Coex
 btc_mode=1
 btc_prisel_ant_mask=0x2
-clb_swctrl_smask_ant0=0x3DF
+clb_swctrl_smask_ant0=0x39e
+#clb_swctrl_dmask_bt_ant0=0x2
 bt_coex_chdep_div=1
 
 # --- PAPD Cal related params ----
@@ -220,14 +251,30 @@ nb_papdcalidx=30,30,21,14,26,26
 nb_txattn=2,2
 nb_rxattn=1,1
 nb_eps_stopidx=63
-epsilonoff_5g20_c0=-1,-1,1,1
-epsilonoff_5g40_c0=0,0,2,2
-epsilonoff_5g80_c0=0,0,2,2
-epsilonoff_6g20_c0=0,0,0,-1,-1,-1
-epsilonoff_6g40_c0=1,1,1,0,0,0
-epsilonoff_6g80_c0=1,0,0,0,1,0
-epsilonoff_2g20_c0=0
+epsilonoff_5g20_c0=-3,-3,-3,-3
+epsilonoff_5g40_c0=-3,-3,-2,-2
+epsilonoff_5g80_c0=-2,-3,-2,-2
+epsilonoff_6g20_c0=-3,-3,-3,-3,-3,-1
+epsilonoff_6g40_c0=-2,-3,-3,-3,-2,-1
+epsilonoff_6g80_c0=-1,-1,-3,-2,-1,-1
+epsilonoff_2g20_c0=-2
 epsilonoff_2g40_c0=0
+
+#PAPR related
+paprdis=0
+paprrmcsgamma2g=500,550,550,-1,-1,-1,-1,-1,-1,-1,-1,-1
+paprrmcsgain2g=128,128,128,0,0,0,0,0,0,0,0,0
+paprrmcsgamma2g_ch13=500,550,550,-1,-1,-1,-1,-1,-1,-1,-1,-1
+paprrmcsgain2g_ch13=128,128,128,0,0,0,0,0,0,0,0,0
+paprrmcsgamma2g_ch1=500,550,550,-1,-1,-1,-1,-1,-1,-1,-1,-1
+paprrmcsgain2g_ch1=128,128,128,0,0,0,0,0,0,0,0,0
+paprrmcsgamma5g20=500,500,500,-1,-1,-1,-1,-1,-1,-1,-1,-1
+paprrmcsgain5g20=0,0,0,0,0,0,0,0,0,0,0,0
+paprrmcsgamma5g40=600,600,600,-1,-1,-1,-1,-1,-1,-1,-1,-1
+paprrmcsgain5g40=0,0,0,0,0,0,0,0,0,0,0,0
+paprrmcsgamma5g80=550,550,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1
+paprrmcsgain5g80=128,128,0,0,0,0,0,0,0,0,0,0
+
 
 # Enable papd for cck when target pwr ge 16dBm
 cckpapd_pwrthresh=64
@@ -299,3 +346,30 @@ ruppr6g80qam16a0=0x10421084
 ruppr6g80qam64a0=0x28A5294A
 ruppr6g80qam256a0=0x30C6318C
 ruppr6g80qam1024a0=0x49294A52
+
+# Base K Values (For the VHT case 5G 80/40/20/2G20)
+proxd_basekival=35296,34652,36022,36142
+proxd_basektval=35299,34646,36022,36142
+# Offsets across channels (Upper nibble for target, lower nibble for initiator - saved in hex)
+proxd_80mkval=0x1717,0,0,0,0,0x0000,0x0000
+proxd_40mkval=0x3636,0x3535,0,0,0,0,0,0,0,0,0x0000,0x2727,0x2727
+proxd_20mkval=0x4444,0x6363,0x1111,0x0000,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0x3737,0x8888,0x6666,0x5050,0x4444
+proxd_2gkval=0x1a1a,0x1c1c,0x4242,0x3434,0x3434,0x3333,0x0000,0x0101,0x0505,0x0909,0x3c3c,0,0,0
+# Offsets across frame formats @ Initiator
+# Only for non-VHT frame (Leg6, Leg non-6, mcs0, non-mcs0)
+# Delta between the base values are adjusted here
+proxdi_rate80m=70598,70598,0,0
+proxdi_rate40m=69298,69298,0,0
+proxdi_rate20m=72044,72044,0,0
+proxdi_rate2g=72284,72284,0,0
+proxdi_ack=0,0,0,0
+# Offsets across frame formats @ Responder
+proxdt_rate80m=70598,70598,0,0
+proxdt_rate40m=69298,69298,0,0
+proxdt_rate20m=72044,72044,0,0
+proxdt_rate2g=72284,72284,0,0
+proxdt_ack=0,0,0,0
+# Offsets for sub-bands (VHT, Leg6, Leg non-6, mcs0, non-mcs0)
+proxd_sub80m20m=1627,-1627,-1627,0,0
+proxd_sub80m40m=976,-976,-976,0,0
+proxd_sub40m20m=586,-586,-586,586,586

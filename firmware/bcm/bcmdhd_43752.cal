@@ -26,7 +26,7 @@ macaddr=00:90:4c:12:d0:01
 jtag_irw=38
 
 #Regulatory specific
-ccode=XZ
+ccode=US
 regrev=0
 
 # Board specific
