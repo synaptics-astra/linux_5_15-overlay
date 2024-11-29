@@ -59,12 +59,14 @@
 #define VENDOR_TI		0x104c		/* Texas Instruments */
 #define VENDOR_RICOH		0x1180		/* Ricoh */
 #define VENDOR_JMICRON		0x197b
+#define VENDOR_SYNAPTICS	0x1e01
 
 /* PCMCIA vendor IDs */
 #define	VENDOR_BROADCOM_PCMCIA	0x02d0
 
 /* SDIO vendor IDs */
-#define	VENDOR_BROADCOM_SDIO	0x00BF
+#define VENDOR_BROADCOM_SDIO	0x00BF
+#define VENDOR_SYNAPTICS_SDIO	0x06CB
 
 /* DONGLE VID/PIDs */
 #define BCM_DNGL_VID		0x0a5c
