@@ -395,8 +395,8 @@
 			reg = <0xf7b60000 0x2000>;
 			interrupts = <GIC_SPI 107 IRQ_TYPE_LEVEL_HIGH>;
 			interrupt-names = "macirq";
-			clocks = <&clk CLK_GETHRGMII>, <&gateclk CLK_GETHRGMIISYS>;
-			clock-names = "stmmaceth", "pclk";
+			clocks = <&clk CLK_GETHRGMII>, <&gateclk CLK_GETHRGMIISYS>, <&osc>;
+			clock-names = "stmmaceth", "pclk", "ptp_ref";
 			clk_csr = <1>;
 			snps,multicast-filter-bins = <128>;
 			snps,perfect-filter-entries = <16>;
