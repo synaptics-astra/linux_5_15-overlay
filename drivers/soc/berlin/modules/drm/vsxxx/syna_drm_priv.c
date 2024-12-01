@@ -78,7 +78,7 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 	unsigned int plane_possible_crtc_mask;
 	unsigned int pip_plane_possible_crtc_mask;
 	enum drm_plane_type plane_type;
-	const int zpos[MAX_NUM_PLANES] = {0, 1, 2};
+	vpp_plane_info pinfo;
 
 	plane_possible_crtc_mask = (1 << 0);
 
@@ -95,6 +95,7 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 		if (plane_id == PLANE_PIP)
 			continue;
 #endif
+		MV_VPP_GetPlaneInfo(plane_id, &pinfo);
 		plane_type = syna_modeset_getPlaneType(dev_priv, plane_id);
 		dev_priv->plane[plane_id] = syna_plane_create(dev,
 				(plane_id != PLANE_PIP) ? plane_possible_crtc_mask : \
@@ -106,18 +107,29 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 			 goto err_syna_modeset_createEntries;
 		}
 
-		err = drm_plane_create_zpos_property(dev_priv->plane[plane_id],
-				zpos[plane_id], 0, MAX_NUM_CPCB_ZORDERS);
-		if (err) {
+		dev_priv->plane_prop[plane_id].zpos =
+			drm_property_create_range(dev, 0, "zpos", 0, MAX_NUM_CPCB_ZORDERS);
+		if (!dev_priv->plane_prop[plane_id].zpos) {
+			err = -ENOMEM;
 			DRM_ERROR("failed to create zpos property - %d\n", err);
 			goto err_syna_modeset_createEntries;
 		}
+		drm_object_attach_property(&dev_priv->plane[plane_id]->base,
+				dev_priv->plane_prop[plane_id].zpos, pinfo.zpos);
+		dev_priv->plane_prop[plane_id].zpos_state = pinfo.zpos;
 
-		err = drm_plane_create_alpha_property(dev_priv->plane[plane_id]);
-		if (err) {
+		dev_priv->plane_prop[plane_id].alpha =
+			drm_property_create_range(dev, 0, "alpha", 0, 0x1FFF);
+		if (!dev_priv->plane_prop[plane_id].alpha) {
+			err = -ENOMEM;
 			DRM_ERROR("failed to create alpha property - %d\n", err);
 			goto err_syna_modeset_createEntries;
 		}
+		drm_object_attach_property(&dev_priv->plane[plane_id]->base,
+				dev_priv->plane_prop[plane_id].alpha, pinfo.win_attr.alpha |
+					pinfo.win_attr.globalAlphaFlag << 12);
+		dev_priv->plane_prop[plane_id].alpha_state = pinfo.win_attr.alpha |
+                    pinfo.win_attr.globalAlphaFlag << 12;
 
 		dev_priv->plane_prop[plane_id].mute =
 			drm_property_create_range(dev, 0, "mute", 0, 1);

@@ -355,7 +355,6 @@ typedef enum {
     CPCB_ZORDER_1        = 0, // CPCB z-order 1 (bottom)
     CPCB_ZORDER_2        = 1, // CPCB z-order 2
     CPCB_ZORDER_3        = 2, // CPCB z-order 3
-    CPCB_ZORDER_4        = 3, // CPCB z-order 4
     MAX_NUM_CPCB_ZORDERS
 }ENUM_CPCB_ZORDER;
 

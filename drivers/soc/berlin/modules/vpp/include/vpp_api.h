@@ -72,6 +72,7 @@ typedef struct vpp_plane_info_t{
 	unsigned int cpcb_id;
 } vpp_plane_info;
 
+void MV_VPP_GetPlaneInfo(ENUM_PLANE_ID plane_id, vpp_plane_info *p_pinfo);
 void MV_VPP_UpdatePlane_Mute(ENUM_PLANE_ID plane_id);
 void MV_VPP_UpdatePlane_Zorder(int cpcb_id, ENUM_PLANE_ID plane_id);
 void MV_VPP_UpdatePlaneInfo(ENUM_PLANE_ID plane_id, vpp_plane_info *p_pinfo);

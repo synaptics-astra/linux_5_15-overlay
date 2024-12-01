@@ -26,8 +26,12 @@ enum syna_crtc_flip_status;
 struct syna_flip_data;
 
 struct syna_drm_plane_properties  {
-	int mute_state;
+	unsigned int mute_state;
+	unsigned int zpos_state;
+	unsigned int alpha_state;
 	struct drm_property *mute;
+	struct drm_property *zpos;
+	struct drm_property *alpha;
 };
 
 struct syna_drm_private {

@@ -138,6 +138,13 @@ void MV_VPP_UpdatePlaneInfoFromISR(void)
 	}
 }
 
+void MV_VPP_GetPlaneInfo(ENUM_PLANE_ID plane_id, vpp_plane_info *p_pinfo)
+{
+	if (plane_id >= FIRST_PLANE && plane_id < MAX_NUM_PLANES)
+		memcpy(p_pinfo, &g_vpp_curr_plane_info[plane_id],
+				sizeof(vpp_plane_info));
+}
+
 void MV_VPP_UpdatePlaneInfo(ENUM_PLANE_ID plane_id, vpp_plane_info *p_pinfo)
 {
 	vpp_plane_info *c_pinfo = &g_vpp_curr_plane_info[plane_id];
@@ -502,3 +509,4 @@ EXPORT_SYMBOL(MV_VPP_SetHdmiTxControl);
 EXPORT_SYMBOL(MV_VPP_GetResIndex);
 EXPORT_SYMBOL(MV_VPP_GetDispOutParams);
 EXPORT_SYMBOL(MV_VPP_UpdatePlaneInfo);
+EXPORT_SYMBOL(MV_VPP_GetPlaneInfo);

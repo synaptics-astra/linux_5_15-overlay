@@ -87,11 +87,6 @@ static void syna_plane_helper_atomic_update(struct drm_plane *plane,
 
 		memset(&pinfo, 0, sizeof(vpp_plane_info));
 
-		if (plane_state_old->normalized_zpos != plane_state->normalized_zpos) {
-			pinfo.zpos = plane_state->normalized_zpos;
-			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, ZPOS);
-		}
-
 		pinfo.cpcb_id = syna_crtc->number;
 		pinfo.frame_size.width = fb->width;
 		pinfo.frame_size.height = fb->height;
@@ -115,14 +110,6 @@ static void syna_plane_helper_atomic_update(struct drm_plane *plane,
 			pinfo.disp_win.width = plane_state->crtc_w;
 			pinfo.disp_win.height = plane_state->crtc_h;
 			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, DISPWIN);
-		}
-
-		if (plane_state_old->alpha != plane_state->alpha) {
-			pinfo.win_attr.alpha = plane_state->alpha & 0xFFF;
-			pinfo.win_attr.globalAlphaFlag =
-					plane_state->alpha & 0xF000 ? 1 : 0;
-			pinfo.zpos = plane_state->zpos;
-			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, ALPHA);
 		}
 
 		MV_VPP_UpdatePlaneInfo(syna_plane->plane_id, &pinfo);
@@ -149,23 +136,37 @@ static int drm_atomic_helper_plane_set_property(struct drm_plane *plane,
 	struct syna_plane *syna_plane = to_syna_plane(plane);
 	struct syna_drm_plane_properties *plane_property =
 			&priv->plane_prop[syna_plane->plane_id];
+	vpp_plane_info pinfo;
+
+	memset(&pinfo, 0, sizeof(vpp_plane_info));
 
 	if (property == plane_property->mute) {
 		if (plane_property->mute_state != val) {
-			vpp_plane_info pinfo;
-
-			memset(&pinfo, 0, sizeof(vpp_plane_info));
 			plane_property->mute_state = val;
 			pinfo.mute = plane_property->mute_state;
 			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, MUTE);
-
-			MV_VPP_UpdatePlaneInfo(syna_plane->plane_id, &pinfo);
+		}
+	} else if (property == plane_property->zpos) {
+		if (plane_property->zpos_state != val) {
+			plane_property->zpos_state = val;
+			pinfo.zpos = plane_property->zpos_state;
+			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, ZPOS);
+		}
+	} else if (property == plane_property->alpha) {
+		if (plane_property->alpha_state != val) {
+			plane_property->alpha_state = val;
+			pinfo.win_attr.globalAlphaFlag =
+				plane_property->alpha_state & 0xF000 ? 1 : 0;
+			pinfo.win_attr.alpha = plane_property->alpha_state & 0xFFF;
+			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, ALPHA);
 		}
 	} else {
 		DRM_ERROR("Unknown property [PROP:%d:%s]\n",
 					property->base.id, property->name);
 		return -EINVAL;
 	}
+
+	MV_VPP_UpdatePlaneInfo(syna_plane->plane_id, &pinfo);
 
 	return 0;
 }
@@ -182,6 +183,10 @@ static int drm_atomic_helper_plane_get_property(struct drm_plane *plane,
 
 	if (property == plane_property->mute) {
 		*val = plane_property->mute_state;
+	} else if (property == plane_property->zpos) {
+		*val = plane_property->zpos_state;
+	} else if (property == plane_property->alpha) {
+		*val = plane_property->alpha_state;
 	} else {
 		return -EINVAL;
 	}
