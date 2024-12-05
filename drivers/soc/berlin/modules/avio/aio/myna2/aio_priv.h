@@ -18,12 +18,37 @@
 // PDM to DHUB write size in bytes while in interleave mode & dummy byte inserted
 #define PDM_DHUB_OCPF_CHUNK_SZ  (32)
 
-#define AVIO_DEFAULT_GBL_CONFIG \
-	_AVIO_GBL_REG_(RA_avioGbl_SWPDWN_CTRL, 0x00), \
-	_AVIO_GBL_REG_(RA_avioGbl_APLL0_WRAP, 0x260), \
-	_AVIO_GBL_REG_(RA_avioGbl_APLL1_WRAP, 0x260), \
-	_AVIO_GBL_REG_(RA_avioGbl_AVPLLA_CLK_EN, 0x7F), \
-	_AVIO_GBL_REG_(RA_avioGbl_CTRL0, 0x2400),
+#define AIO_PLL_POWER_CTRL(__on)                                               \
+	{                                                                      \
+		unsigned int reg_val = 0;                                      \
+		T32avioGbl_SWPDWN_CTRL pll_pd = {};                            \
+                                                                               \
+		pll_pd.u32 = readl_relaxed(                                    \
+			(aio->gbl_base + RA_avioGbl_SWPDWN_CTRL));             \
+		reg_val = readl_relaxed(                                       \
+			(aio->gbl_base + RA_avioGbl_AVPLLA_CLK_EN));           \
+		reg_val = __on ? (reg_val | 0x3C) : (reg_val & ~0x3C);         \
+		pll_pd.uSWPDWN_CTRL_APLL0_PD = __on ? 0 : 1;                   \
+		pll_pd.uSWPDWN_CTRL_APLL1_PD = __on ? 0 : 1;                   \
+		if (__on) {                                                    \
+			writel_relaxed(pll_pd.u32, (aio->gbl_base +            \
+						    RA_avioGbl_SWPDWN_CTRL));  \
+			writel_relaxed(reg_val, (aio->gbl_base +               \
+						 RA_avioGbl_AVPLLA_CLK_EN));   \
+		} else {                                                       \
+			writel_relaxed(reg_val,                                \
+				       aio->gbl_base +                         \
+					       RA_avioGbl_AVPLLA_CLK_EN);      \
+			writel_relaxed(pll_pd.u32,                             \
+				       aio->gbl_base +                         \
+					       RA_avioGbl_SWPDWN_CTRL);        \
+		}                                                              \
+	}
+
+#define AVIO_DEFAULT_GBL_CONFIG                                                \
+	_AVIO_GBL_REG_(RA_avioGbl_APLL0_WRAP, 0x260),                          \
+		_AVIO_GBL_REG_(RA_avioGbl_APLL1_WRAP, 0x260),                  \
+		_AVIO_GBL_REG_(RA_avioGbl_CTRL0, 0x2400),
 
 #define IS_INVALID_ID(id)			((id) >= AIO_ID_I2S_MAX_NUM)
 

@@ -171,6 +171,55 @@ int aio_selhdsource(void *hd, u32 sel)
 }
 EXPORT_SYMBOL(aio_selhdsource);
 
+int aio_i2s_mclk_ctrl(void *hd, u32 id, u32 en)
+{
+	struct aio_priv *aio = hd_to_aio(hd);
+	T32ACLK_ACLK_CTRL reg;
+	u32 address;
+	u32 val;
+
+	switch (id) {
+	case AIO_ID_PRI_TX:
+		address = RA_AIO_MCLKPRI;
+		break;
+	case AIO_ID_SEC_TX:
+		address = RA_AIO_MCLKSEC;
+		break;
+	case AIO_ID_MIC_RX:
+		address = RA_AIO_MCLKMIC1;
+		break;
+	case AIO_ID_MIC2_RX:
+		address = RA_AIO_MCLKMIC2;
+		break;
+	case AIO_ID_HDMI_TX:
+		address = RA_AIO_MCLKHD;
+		break;
+	case AIO_ID_SPDIF_TX:
+		address = RA_AIO_MCLKSPF;
+		break;
+	case AIO_ID_PDM_RX:
+		address = RA_AIO_MCLKPDM;
+		break;
+	default:
+		pr_err("%s, id(%d) not supported\n", __func__, id);
+		return -EINVAL;
+	}
+
+	reg.u32 = aio_read(aio, address);
+	val = reg.u32;
+	reg.uACLK_CTRL_clk_Enable = en ? 1 : 0;
+
+	if (val != reg.u32) {
+		aio_write(aio, address, reg.u32);
+		dev_dbg(aio->dev, "%s: chid%d mclk en %d\n", __func__, id, en);
+	} else {
+		dev_dbg(aio->dev, "%s: chid%d mclk  already set to %d\n", __func__, id, en);
+	}
+
+	return 0;
+}
+EXPORT_SYMBOL(aio_i2s_mclk_ctrl);
+
 int aio_i2s_set_clock(void *hd, u32 id, u32 clkSwitch,
 	 u32 clkD3Switch, u32 clkSel, u32 pllUsed, u32 en)
 {

@@ -29,6 +29,12 @@ int aio_selhdsource(void *hd, u32 sel)
 }
 EXPORT_SYMBOL(aio_selhdsource);
 
+int aio_i2s_mclk_ctrl(void *hd, u32 id, u32 en)
+{
+	return 0;
+}
+EXPORT_SYMBOL(aio_i2s_mclk_ctrl);
+
 int aio_i2s_set_clock(void *hd, u32 id, u32 clkSwitch,
 	 u32 clkD3Switch, u32 clkSel, u32 pllUsed, u32 en)
 {

@@ -13,6 +13,9 @@
 // Default PCM channel map
 #define PCM_DEF_CHL_MAP  (0xFF)
 
+//Suspend-Resume ctrl yet to be implemented
+#define AIO_PLL_POWER_CTRL(__on)	do {} while (0)
+
 #define AVIO_DEFAULT_GBL_CONFIG \
 	_AVIO_GBL_REG_(RA_avioGbl_AVPLL_CTRL0, 0x00), \
 	_AVIO_GBL_REG_(RA_avioGbl_APLL_WRAP0, 0x260), \

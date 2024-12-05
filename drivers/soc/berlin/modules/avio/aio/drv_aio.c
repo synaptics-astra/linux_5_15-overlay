@@ -31,6 +31,7 @@ static int aio_apll_config(struct aio_priv *aio)
 	for (i = 0; i < ARRAY_SIZE(avio_gbl); i++)
 		writel_relaxed(avio_gbl[i].v,
 			aio->gbl_base + avio_gbl[i].addr);
+	AIO_PLL_POWER_CTRL(true);
 	return 0;
 }
 
@@ -104,19 +105,32 @@ static int drv_aio_init(void *h_aio_ctx)
 	return 0;
 }
 
-static void drv_aio_exit(void *h_aio_ctx)
+static int drv_aio_exit_clk(struct aio_priv *aio)
 {
-	struct aio_priv *aio = h_aio_ctx;
 	struct clk *l_clk;
 	int i;
 
 	for (i = 0; i < AIO_CLK_MAX; i++) {
 		l_clk = aio->a_clk[i];
 		if (IS_ERR(l_clk)) {
+			avio_trace("clk(%d) disable error\n", i);
+			clk_disable_unprepare(l_clk);
+			clk_put(l_clk);
+		} else {
+			avio_trace("clk(%d) disable\n", i);
 			clk_disable_unprepare(l_clk);
 			clk_put(l_clk);
 		}
 	}
+	return 0;
+}
+
+static void drv_aio_exit(void *h_aio_ctx)
+{
+	struct aio_priv *aio = h_aio_ctx;
+
+	AIO_PLL_POWER_CTRL(false);
+	drv_aio_exit_clk(aio);
 
 	aio->pbase = NULL;
 	aio->gbl_base = NULL;
@@ -208,6 +222,14 @@ static int avio_module_drv_aio_config(void *h_aio_ctx, void *p)
 	return ret;
 }
 
+static void aio_clock_gate(void *h_aio_ctx)
+{
+	struct aio_priv *aio = h_aio_ctx;
+
+	AIO_PLL_POWER_CTRL(false);
+	drv_aio_exit_clk(aio);
+}
+
 static int avio_module_drv_aio_suspend(void *h_aio_ctx)
 {
 	struct aio_priv *aio = h_aio_ctx;
@@ -223,6 +245,7 @@ static int avio_module_drv_aio_suspend(void *h_aio_ctx)
 	for (i = 0; i < ARRAY_SIZE(avio_gbl); i++)
 		avio_gbl[i].v = readl_relaxed(aio->gbl_base + avio_gbl[i].addr);
 
+	aio_clock_gate(h_aio_ctx);
 	return 0;
 }
 
@@ -232,6 +255,8 @@ static int avio_module_drv_aio_resume(void *h_aio_ctx)
 	u32 i;
 	struct reg_item *p;
 
+	drv_aio_init_clk(aio);
+	AIO_PLL_POWER_CTRL(true);
 	p = aio->context;
 	for (i = 0; i < aio->item_cn; i++, p++)
 		writel_relaxed(p->v, aio->pbase + p->addr);
