@@ -229,6 +229,7 @@ static int aud_clk_start(struct snd_pcm_substream *s)
 	}
 
 	if (clkroot->clkstate == AIO_I2S_CLK_CONFIGURED) {
+		aio_i2s_mclk_ctrl(soc_dai->aio_handle, clk_chid, true);
 		if (clk_chid == i2s_ctrl->i2s_chid)
 			i2s_soc_dai_run(clkroot->clk_soc_dai, clkroot->useTxClk, AIO_I2S_SET_START, 0);
 		else
@@ -265,6 +266,7 @@ static int aud_clk_stop(struct snd_pcm_substream *s)
 	if (clkroot->clkstate == AIO_I2S_CLK_IN_USE) {
 		i2s_soc_dai_run(clkroot->clk_soc_dai, clkroot->useTxClk,
 							AIO_I2S_SET_STOP, 0);
+		aio_i2s_mclk_ctrl(soc_dai->aio_handle, clk_chid, false);
 		snd_printd("%s clk stopped chId %d\n", __func__, clk_chid);
 		clkroot->clkstate = AIO_I2S_CLK_CONFIGURED;
 	}

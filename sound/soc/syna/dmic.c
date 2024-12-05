@@ -486,6 +486,40 @@ static int dmic_pdm_dai_probe(struct snd_soc_dai *dai)
 	return 0;
 }
 
+#ifdef CONFIG_PM_SLEEP
+static int berlin_dmic_pdm_suspend(struct device *dev)
+{
+	struct dmic_data *dmic;
+	int i, ret = 0;
+
+	dmic = (struct dmic_data *)dev_get_drvdata(dev);
+	dmic_interface_clk_enable_all(dmic->aio_handle, 0);
+	for (i = 0; i < MAX_DMIC_MODULES; i++) {
+		ret = dmic_interface_clk_enable(dmic->aio_handle, i, 0);
+	}
+	aio_i2s_mclk_ctrl(dmic->aio_handle, AIO_ID_PDM_RX, false);
+
+	return ret;
+}
+
+static int berlin_dmic_pdm_resume(struct device *dev)
+{
+	struct dmic_data *dmic;
+	int i, ret = 0;
+
+	dmic = (struct dmic_data *)dev_get_drvdata(dev);
+	dmic_interface_clk_enable_all(dmic->aio_handle, 0);
+	for (i = 0; i < MAX_DMIC_MODULES; i++) {
+		ret = dmic_interface_clk_enable(dmic->aio_handle, i, 1);
+	}
+	aio_i2s_mclk_ctrl(dmic->aio_handle, AIO_ID_PDM_RX, true);
+	return 0;
+}
+#endif
+
+static SIMPLE_DEV_PM_OPS(berlin_dmic_pdm_pmops, berlin_dmic_pdm_suspend,
+			 berlin_dmic_pdm_resume);
+
 static struct snd_soc_dai_ops dmic_pdm_dai_ops = {
 	.startup = dmic_pdm_startup,
 	.hw_params = dmic_pdm_hw_params,
@@ -684,6 +718,7 @@ static struct platform_driver dmic_pdm_driver = {
 	.driver = {
 		.name = "syna-dmic-pdm-dai",
 		.of_match_table = dmic_pdm_dt_ids,
+		.pm = &berlin_dmic_pdm_pmops,
 	},
 };
 module_platform_driver(dmic_pdm_driver);

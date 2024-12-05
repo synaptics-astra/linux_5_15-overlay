@@ -1021,6 +1021,55 @@ static const struct of_device_id syna_i2s_dai_dt_ids[] = {
 	{}
 };
 MODULE_DEVICE_TABLE(of, syna_i2s_dai_dt_ids);
+static int berlin_i2s_dai_suspend(struct device *dev)
+{
+	struct i2s_soc_dai *soc_dai = (struct i2s_soc_dai *)dev_get_drvdata(dev);
+	struct i2s_io_params *i2s_tx = &soc_dai->io_params[AIO_I2S_IO_TX];
+	struct i2s_io_params *i2s_rx = &soc_dai->io_params[AIO_I2S_IO_RX];
+
+	if (soc_dai->mode & I2SI_MODE) {
+		snd_printd("%s i2s_rx %d\n", __func__,  i2s_rx->i2s_chid);
+		aio_set_extPortCfg(soc_dai->aio_handle, i2s_rx->i2s_chid,
+						AIO_I2S_APRKT_OFF, soc_dai->bUsePauseResume);
+		aio_enablerxport(soc_dai->aio_handle, i2s_rx->i2s_chid, false);
+		aio_i2s_mclk_ctrl(soc_dai->aio_handle, i2s_rx->i2s_chid, false);
+	}
+	if (soc_dai->mode & I2SO_MODE) {
+		snd_printd("%s i2s_tx %d \n", __func__, i2s_tx->i2s_chid);
+			aio_set_extPortCfg(soc_dai->aio_handle, i2s_tx->i2s_chid,
+						AIO_I2S_APRKT_OFF, soc_dai->bUsePauseResume);
+		aio_enabletxport(soc_dai->aio_handle, i2s_tx->i2s_chid, false);
+		aio_i2s_mclk_ctrl(soc_dai->aio_handle, i2s_tx->i2s_chid, false);
+	}
+
+	return 0;
+}
+
+static int berlin_i2s_dai_resume(struct device *dev)
+{
+	struct i2s_soc_dai *soc_dai = (struct i2s_soc_dai *)dev_get_drvdata(dev);
+	struct i2s_io_params *i2s_tx = &soc_dai->io_params[AIO_I2S_IO_TX];
+	struct i2s_io_params *i2s_rx = &soc_dai->io_params[AIO_I2S_IO_RX];
+
+	/* suspend operation reversal of txport and mclk is not done as part of resume.
+	 * It will be taken care by the driver during next stream resume/start.
+	 */
+	if (soc_dai->mode & I2SI_MODE) {
+		snd_printd("%s i2s_rx %d\n", __func__,  i2s_rx->i2s_chid);
+		aio_set_extPortCfg(soc_dai->aio_handle, i2s_rx->i2s_chid,
+					soc_dai->eAPRKTMode, soc_dai->bUsePauseResume);
+	}
+	if (soc_dai->mode & I2SO_MODE) {
+		snd_printd("%s i2s_tx %d \n", __func__, i2s_tx->i2s_chid);
+			aio_set_extPortCfg(soc_dai->aio_handle, i2s_tx->i2s_chid,
+					soc_dai->eAPRKTMode, soc_dai->bUsePauseResume);
+	}
+	return 0;
+}
+#endif
+
+static SIMPLE_DEV_PM_OPS(berlin_i2s_dai_pmops, berlin_i2s_dai_suspend,
+			 berlin_i2s_dai_resume);
 
 static struct platform_driver syna_i2s_dai_driver = {
 	.probe = syna_i2s_soc_dai_probe,
@@ -1028,6 +1077,7 @@ static struct platform_driver syna_i2s_dai_driver = {
 	.driver = {
 		.name = "syna-i2s-soc",
 		.of_match_table = syna_i2s_dai_dt_ids,
+		.pm = &berlin_i2s_dai_pmops,
 	},
 };
 module_platform_driver(syna_i2s_dai_driver);
