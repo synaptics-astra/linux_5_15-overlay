@@ -223,9 +223,34 @@ static int berlin_indai_hw_params(struct snd_pcm_substream *substream,
 	hdmi->bit_depth = params_width(params);
 	hdmi->format = params_format(params);
 	hdmi->frame_rate = fs;
-	memset(hdmi->ch_map, 0, sizeof(hdmi->ch_map));
-	hdmi->ch_map[0] = SNDRV_CHMAP_FL;
-	hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+	if (hdmi->channels == 1) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_MONO;
+	} else if (hdmi->channels == 2) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+	} else if (hdmi->channels == 4) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+		hdmi->ch_map[2] = SNDRV_CHMAP_RL;
+		hdmi->ch_map[3] = SNDRV_CHMAP_RR;
+	} else if (hdmi->channels == 6) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+		hdmi->ch_map[2] = SNDRV_CHMAP_FC;
+		hdmi->ch_map[3] = SNDRV_CHMAP_LFE;
+		hdmi->ch_map[4] = SNDRV_CHMAP_RL;
+		hdmi->ch_map[5] = SNDRV_CHMAP_RR;
+	} else if (hdmi->channels == 8) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+		hdmi->ch_map[2] = SNDRV_CHMAP_FC;
+		hdmi->ch_map[3] = SNDRV_CHMAP_LFE;
+		hdmi->ch_map[4] = SNDRV_CHMAP_RL;
+		hdmi->ch_map[5] = SNDRV_CHMAP_RR;
+		hdmi->ch_map[6] = SNDRV_CHMAP_SL;
+		hdmi->ch_map[7] = SNDRV_CHMAP_SR;
+	}
+
 	hdmi->fmt = RAW_PCM;
 	hdmi->ss = substream;
 	hdmi->pFrameDesc = (AIP_FRAME_DES *)kzalloc(sizeof(AIP_FRAME_DES), GFP_KERNEL);
@@ -321,6 +346,42 @@ static int berlin_indai_dai_probe(struct snd_soc_dai *dai)
 	return 0;
 }
 
+static int berlin_indai_get_channel_map(struct snd_soc_dai *dai,
+				   unsigned int *tx_num, unsigned int *tx_slot,
+				   unsigned int *rx_num, unsigned int *rx_slot)
+{
+	struct hdmi_priv *indai = snd_soc_dai_get_drvdata(dai);
+	int i;
+
+	*tx_num = indai->channels;
+
+	for (i = 0; i < indai->channels; i++)
+		tx_slot[i] = indai->ch_map[i];
+
+	snd_printd("%s: rx_num(%u): %u %u %u %u %u %u %u %u \n", __func__, *tx_num,
+		tx_slot[0], tx_slot[1], tx_slot[2], tx_slot[3],
+		tx_slot[4], tx_slot[5], tx_slot[6], tx_slot[7]);
+
+	return 0;
+}
+
+static int berlin_indai_set_channel_map(struct snd_soc_dai *dai,
+				   unsigned int tx_num, unsigned int *tx_slot,
+				   unsigned int rx_num, unsigned int *rx_slot)
+{
+	struct hdmi_priv *indai = snd_soc_dai_get_drvdata(dai);
+	int i;
+
+	for (i = 0; i < tx_num; i++)
+		indai->ch_map[i] = tx_slot[i];
+
+	snd_printd("%s: rx_num(%u): %u %u %u %u %u %u %u %u \n", __func__, tx_num,
+		tx_slot[0], tx_slot[1], tx_slot[2], tx_slot[3],
+		tx_slot[4], tx_slot[5], tx_slot[6], tx_slot[7]);
+
+	return 0;
+}
+
 static struct snd_soc_dai_ops berlin_dai_indai_ops = {
 	.startup   = berlin_indai_startup,
 	.set_fmt   = berlin_indai_setfmt,
@@ -328,6 +389,8 @@ static struct snd_soc_dai_ops berlin_dai_indai_ops = {
 	.hw_free   = berlin_indai_hw_free,
 	.trigger   = berlin_indai_trigger,
 	.shutdown  = berlin_indai_shutdown,
+	.set_channel_map = berlin_indai_set_channel_map,
+	.get_channel_map = berlin_indai_get_channel_map,
 };
 
 static struct snd_soc_dai_driver berlin_indai_dai = {

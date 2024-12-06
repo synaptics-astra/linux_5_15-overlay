@@ -450,23 +450,29 @@ static int berlin_pcm_new(struct snd_soc_component *component,
 	struct snd_soc_dai *cpu_dai = asoc_rtd_to_cpu(rtd, 0);
 	int err, i;
 
-	/* create channel mapping for playback streams only now */
 	if (rtd->pcm->streams[SNDRV_PCM_STREAM_PLAYBACK].substream_count) {
 		err = snd_pcm_add_chmap_ctls(rtd->pcm,
 					     SNDRV_PCM_STREAM_PLAYBACK,
 					     NULL, 0, 0, &chmap);
 		if (err < 0)
 			return err;
-		/* override handlers */
-		kctl = chmap->kctl;
-		chmap->private_data = cpu_dai;
-		for (i = 0; i < kctl->count; i++)
-			kctl->vd[i].access |= SNDRV_CTL_ELEM_ACCESS_WRITE;
-		kctl->info = berlin_pcm_chmap_ctl_info;
-		kctl->get = berlin_pcm_chmap_ctl_get;
-		kctl->put = berlin_pcm_chmap_ctl_put;
-		kctl->tlv.c = berlin_pcm_chmap_ctl_tlv;
+	} else if (rtd->pcm->streams[SNDRV_PCM_STREAM_CAPTURE].substream_count) {
+		err = snd_pcm_add_chmap_ctls(rtd->pcm,
+					     SNDRV_PCM_STREAM_CAPTURE,
+					     NULL, 0, 0, &chmap);
+		if (err < 0)
+			return err;
 	}
+
+	/* override handlers */
+	kctl = chmap->kctl;
+	chmap->private_data = cpu_dai;
+	for (i = 0; i < kctl->count; i++)
+		kctl->vd[i].access |= SNDRV_CTL_ELEM_ACCESS_WRITE;
+	kctl->info = berlin_pcm_chmap_ctl_info;
+	kctl->get = berlin_pcm_chmap_ctl_get;
+	kctl->put = berlin_pcm_chmap_ctl_put;
+	kctl->tlv.c = berlin_pcm_chmap_ctl_tlv;
 
 	snd_pcm_lib_preallocate_pages_for_all(rtd->pcm,
 			SNDRV_DMA_TYPE_CONTINUOUS,
