@@ -46,8 +46,10 @@ static int drv_vpp_get_hdmi_5V(VPP_CTX *hVppCtx, struct device_node *np)
 						 &np->fwnode, GPIOD_OUT_HIGH, "hdmitx5v");
 	if (IS_ERR(hVppCtx->gpio_hdmitx_5v)) {
 		ret = PTR_ERR(hVppCtx->gpio_hdmitx_5v);
-		if (ret != -EPROBE_DEFER)
+		if (ret != -EPROBE_DEFER) {
 			avio_trace("could not get hdmitx 5v gpio, err : %d\n", ret);
+			ret = 0;
+		}
 	}
 
 	return ret;
