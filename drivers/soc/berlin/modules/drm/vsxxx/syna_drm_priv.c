@@ -6,12 +6,15 @@
 
 #include "drm_syna_drv.h"
 
+#include "linux/delay.h"
 #include <drm/drm_crtc.h>
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_atomic_helper.h>
 #include "syna_vpp.h"
 #include "syna_hdmi_config.h"
 #include "vpp_api.h"
+
+#define SYNA_VPP_MAX_HW_SETUP_VBI_INTR  2
 
 #define IS_FORCE_GFX_FRAME_TO_PIP(plane, displayMode) \
 	((plane == PLANE_PIP) && (displayMode == VPP_VOUT_DUAL_MODE_PIP))
@@ -31,12 +34,26 @@ VPP_BUILD_IN_FRAME_TYPE syna_get_buidin_frame_type(ENUM_PLANE_ID plane_id)
 
 void syna_vpp_dev_init_priv(struct drm_device *dev)
 {
+	VPP_DISP_OUT_PARAMS dispParams;
+	RESOLUTION_INFO res_info;
+	int frame_rate, frame_rate_ms;
+
 	syna_vpp_push_buildin_frame(PLANE_GFX1);
 	syna_vpp_push_buildin_null_frame(PLANE_MAIN);
 #ifdef USE_DOLPHIN
 	//TBD: Is proper frame needed for CPCB2 case?
 	syna_vpp_push_buildin_null_frame(PLANE_PIP);
 #endif
+
+	//Wait for driver/HW setup delay
+	MV_VPP_GetDispOutParams(CPCB_1, &dispParams);
+	if (MV_VPP_GetResInfo(dispParams.uiResId, &res_info))
+		frame_rate = 60;
+	else
+		frame_rate = res_info.frame_rate;
+
+	frame_rate_ms = ((1000 + frame_rate) / frame_rate);
+	msleep(frame_rate_ms * SYNA_VPP_MAX_HW_SETUP_VBI_INTR);
 }
 
 void syna_read_config_priv(vpp_config_params *p_vpp_config_param)

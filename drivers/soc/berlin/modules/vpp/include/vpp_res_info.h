@@ -12,5 +12,6 @@
 #include "vpp_defines.h"
 
 int syna_get_res_index(int active_width, int active_height, int scan, int freq, int fps);
+RESOLUTION_INFO* syna_get_res_info(int res_index);
 
 #endif

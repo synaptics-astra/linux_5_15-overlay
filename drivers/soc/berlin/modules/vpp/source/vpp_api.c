@@ -499,6 +499,24 @@ int MV_VPP_GetResIndex(int active_width, int active_height, int scan, int freq, 
 	return syna_get_res_index(active_width, active_height, scan, freq, fps);
 }
 
+RESOLUTION_INFO* __weak syna_get_res_info(int res_index)
+{
+	return NULL;
+}
+
+int MV_VPP_GetResInfo(int res_index, RESOLUTION_INFO *p_res_info)
+{
+	int ret_val = -1;
+	RESOLUTION_INFO *p_temp_info = syna_get_res_info(res_index);
+
+	if (p_temp_info) {
+		memcpy(p_res_info, p_temp_info, sizeof(RESOLUTION_INFO));
+		ret_val = 0;
+	}
+
+	return ret_val;
+}
+
 EXPORT_SYMBOL(MV_VPP_Init);
 EXPORT_SYMBOL(MV_VPP_DisplayFrame);
 EXPORT_SYMBOL(MV_VPP_make_frame_data);
@@ -507,6 +525,7 @@ EXPORT_SYMBOL(MV_VPP_GetOutResolutionSize);
 EXPORT_SYMBOL(MV_VPP_SetDisplayResolution);
 EXPORT_SYMBOL(MV_VPP_SetHdmiTxControl);
 EXPORT_SYMBOL(MV_VPP_GetResIndex);
+EXPORT_SYMBOL(MV_VPP_GetResInfo);
 EXPORT_SYMBOL(MV_VPP_GetDispOutParams);
 EXPORT_SYMBOL(MV_VPP_UpdatePlaneInfo);
 EXPORT_SYMBOL(MV_VPP_GetPlaneInfo);
