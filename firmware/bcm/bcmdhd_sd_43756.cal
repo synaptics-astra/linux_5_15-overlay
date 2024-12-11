@@ -243,7 +243,8 @@ ltecxfnsel=0x44
 ltecxgcigpio=0x04
 #OOB params
 #device_wake_opt=1
-host_wake_opt=1
+#host_wake_opt=0
+muxenab=0x0
 wowl_gpio=0
 wowl_gpiopol=1
 

@@ -11819,16 +11819,16 @@ static chip_name_map_t chip_name_map[] = {
 	{BCM4382_CHIP_ID,  0x2, "fw_bcm4382.bin",     "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
 	{BCM4382_CHIP_ID,  0x3, "fw_bcm4382.bin",     "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
 #else
-	{BCM43752_CHIP_ID, 0x2, "fw_sd_bcm43752.bin", "bcmdhd_43752.cal",  "bcmdhd_clm_43752.blob"},
-	{BCM43756_CHIP_ID, 0x4, "fw_sd_bcm43756.bin", "bcmdhd_43756.cal",  "bcmdhd_clm_43756.blob"},
-	{BCM43756_CHIP_ID, 0x6, "fw_sd_bcm43756e.bin","bcmdhd_43756e.cal", "bcmdhd_clm_43756e.blob"},
-	{BCM43711_CHIP_ID, 0x0, "fw_sd_bcm43711.bin", "bcmdhd_43711.cal",  "bcmdhd_clm_43711.blob"},
-	{BCM4345_CHIP_ID,  0x9, "fw_sd_bcm43456.bin", "bcmdhd_43456.cal",   NULL},
-	{BCM4381_CHIP_ID,  0x0, "fw_sd_bcm4381.bin",  "bcmdhd_4381.cal",   "bcmdhd_clm_4381.blob"},
-	{BCM4381_CHIP_ID,  0x1, "fw_sd_bcm4381.bin",  "bcmdhd_4381.cal",   "bcmdhd_clm_4381.blob"},
-	{BCM4382_CHIP_ID,  0x1, "fw_sd_bcm4382.bin",  "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
-	{BCM4382_CHIP_ID,  0x2, "fw_sd_bcm4382.bin",  "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
-	{BCM4382_CHIP_ID,  0x3, "fw_sd_bcm4382.bin",  "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
+	{BCM43752_CHIP_ID, 0x2, "fw_sd_bcm43752.bin", "bcmdhd_sd_43752.cal",  "bcmdhd_clm_43752.blob"},
+	{BCM43756_CHIP_ID, 0x4, "fw_sd_bcm43756.bin", "bcmdhd_sd_43756.cal",  "bcmdhd_clm_43756.blob"},
+	{BCM43756_CHIP_ID, 0x6, "fw_sd_bcm43756e.bin", "bcmdhd_sd_43756e.cal", "bcmdhd_clm_43756e.blob"},
+	{BCM43711_CHIP_ID, 0x0, "fw_sd_bcm43711.bin", "bcmdhd_sd_43711.cal",  "bcmdhd_clm_43711.blob"},
+	{BCM4345_CHIP_ID,  0x9, "fw_sd_bcm43456.bin", "bcmdhd_sd_43456.cal",   NULL},
+	{BCM4381_CHIP_ID,  0x0, "fw_sd_bcm4381.bin",  "bcmdhd_sd_4381.cal",   "bcmdhd_clm_4381.blob"},
+	{BCM4381_CHIP_ID,  0x1, "fw_sd_bcm4381.bin",  "bcmdhd_sd_4381.cal",   "bcmdhd_clm_4381.blob"},
+	{BCM4382_CHIP_ID,  0x1, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
+	{BCM4382_CHIP_ID,  0x2, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
+	{BCM4382_CHIP_ID,  0x3, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
 #endif
 };
 
