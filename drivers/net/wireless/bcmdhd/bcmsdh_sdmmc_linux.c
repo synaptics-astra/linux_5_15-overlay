@@ -226,6 +226,7 @@ static const struct sdio_device_id bcmsdh_sdmmc_ids[] = {
 
 MODULE_DEVICE_TABLE(sdio, bcmsdh_sdmmc_ids);
 
+extern void dhd_set_wowl_active(int value);
 #if (LINUX_VERSION_CODE > KERNEL_VERSION(2, 6, 39)) && defined(CONFIG_PM)
 static int bcmsdh_sdmmc_suspend(struct device *pdev)
 {
@@ -237,6 +238,11 @@ static int bcmsdh_sdmmc_suspend(struct device *pdev)
 	sd_err(("%s Enter\n", __FUNCTION__));
 	if (func->num != 2)
 		return 0;
+
+#ifdef DHD_WOWL_IN_SUSPEND_SDIO
+	dhd_set_wowl_active(TRUE);
+	msleep(1000);
+#endif /* DHD_WOWL_IN_SUSPEND_SDIO */
 
 	dhd_mmc_suspend = TRUE;
 	sdioh = sdio_get_drvdata(func);
@@ -277,6 +283,10 @@ static int bcmsdh_sdmmc_resume(struct device *pdev)
 	sdioh = sdio_get_drvdata(func);
 	dhd_mmc_suspend = FALSE;
 	bcmsdh_resume(sdioh->bcmsdh);
+
+#ifdef DHD_WOWL_IN_SUSPEND_SDIO
+	dhd_set_wowl_active(FALSE);
+#endif /* DHD_WOWL_IN_SUSPEND_SDIO */
 
 	smp_mb();
 	return 0;

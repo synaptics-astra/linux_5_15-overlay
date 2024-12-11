@@ -2170,6 +2170,54 @@ dhd_packet_filter_add_remove(dhd_pub_t *dhdp, int add_remove, int num)
 }
 #endif /* PKT_FILTER_SUPPORT */
 
+#ifdef DHD_WOWL_IN_SUSPEND
+void dhd_set_wowl_active(int value)
+{
+	int ret = 0;
+	int wowl_var = 0;
+	dhd_pub_t *dhd = g_dhd_pub;
+
+
+	if (!dhd || !dhd_support_sta_mode(dhd)) {
+		return;
+	}
+
+
+	if (value) {
+		DHD_ERROR(("%s: force wowl suspend setting \n", __FUNCTION__));
+
+		wowl_var = 1;
+		ret = dhd_iovar(dhd, 0, "wowl", (char *)&wowl_var,
+				sizeof(wowl_var), NULL, 0, TRUE);
+		if (ret < 0) {
+			DHD_ERROR(("%s wowl failed %d\n", __FUNCTION__, ret));
+		}
+		wowl_var = 1;
+		ret = dhd_iovar(dhd, 0, "wowl_activate", (char *)&wowl_var,
+				sizeof(wowl_var), NULL, 0, TRUE);
+		if (ret < 0) {
+			DHD_ERROR(("%s wowl_activate failed %d\n", __FUNCTION__, ret));
+		}
+	} else {
+		DHD_ERROR(("%s: force wowl resume setting \n", __FUNCTION__));
+		wowl_var = 1;
+		ret = dhd_iovar(dhd, 0, "wowl_clear", (char *)&wowl_var,
+				sizeof(wowl_var), NULL, 0, TRUE);
+		if (ret < 0) {
+			DHD_ERROR(("%s wowl_clear failed %d\n", __FUNCTION__, ret));
+		}
+		wowl_var = 0;
+		ret = dhd_iovar(dhd, 0, "wowl", (char *)&wowl_var,
+				sizeof(wowl_var), NULL, 0, TRUE);
+		if (ret < 0) {
+			DHD_ERROR(("%s wowl failed %d\n", __FUNCTION__, ret));
+		}
+	}
+
+	return;
+}
+#endif /* DHD_WOWL_IN_SUSPEND */
+
 static int dhd_set_suspend(int value, dhd_pub_t *dhd)
 {
 #ifndef SUPPORT_PM2_ONLY
@@ -2278,20 +2326,7 @@ static int dhd_set_suspend(int value, dhd_pub_t *dhd)
 				dhd_set_suspend_bcn_li_dtim(dhd, TRUE);
 
 #ifdef DHD_WOWL_IN_SUSPEND
-				wowl_var = 1;
-				ret = dhd_iovar(dhd, 0, "wowl", (char *)&wowl_var,
-						sizeof(wowl_var), NULL, 0, TRUE);
-				if (ret < 0) {
-					DHD_ERROR(("%s wowl_var failed %d\n", __FUNCTION__,
-						ret));
-				}
-				wowl_var = 1;
-				ret = dhd_iovar(dhd, 0, "wowl_activate", (char *)&wowl_var,
-						sizeof(wowl_var), NULL, 0, TRUE);
-				if (ret < 0) {
-					DHD_ERROR(("%s wowl_var failed %d\n", __FUNCTION__,
-						ret));
-				}
+				dhd_set_wowl_active(TRUE);
 #endif /* DHD_WOWL_IN_SUSPEND */
 
 #ifdef DHD_USE_EARLYSUSPEND
@@ -2455,20 +2490,7 @@ static int dhd_set_suspend(int value, dhd_pub_t *dhd)
 				dhd_set_suspend_bcn_li_dtim(dhd, FALSE);
 
 #ifdef DHD_WOWL_IN_SUSPEND
-				wowl_var = 1;
-				ret = dhd_iovar(dhd, 0, "wowl_clear", (char *)&wowl_var,
-						sizeof(wowl_var), NULL, 0, TRUE);
-				if (ret < 0) {
-					DHD_ERROR(("%s wowl_var failed %d\n", __FUNCTION__,
-						ret));
-				}
-				wowl_var = 0;
-				ret = dhd_iovar(dhd, 0, "wowl", (char *)&wowl_var,
-						sizeof(wowl_var), NULL, 0, TRUE);
-				if (ret < 0) {
-					DHD_ERROR(("%s wowl_var failed %d\n", __FUNCTION__,
-						ret));
-				}
+				dhd_set_wowl_active(FALSE);
 #endif /* DHD_WOWL_IN_SUSPEND */
 
 #ifdef DHD_USE_EARLYSUSPEND
