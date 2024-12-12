@@ -1021,6 +1021,8 @@ static const struct of_device_id syna_i2s_dai_dt_ids[] = {
 	{}
 };
 MODULE_DEVICE_TABLE(of, syna_i2s_dai_dt_ids);
+
+#ifdef CONFIG_PM_SLEEP
 static int berlin_i2s_dai_suspend(struct device *dev)
 {
 	struct i2s_soc_dai *soc_dai = (struct i2s_soc_dai *)dev_get_drvdata(dev);
