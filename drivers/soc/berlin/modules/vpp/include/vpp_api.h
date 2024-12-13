@@ -101,4 +101,6 @@ void vpp_force_enable_recovery(bool enable);
 int is_ampless_boot(void);
 int MV_VPP_GetDispOutParams(int cpcbId, VPP_DISP_OUT_PARAMS* pDisplayOutParams);
 int MV_VPP_GetResInfo(int res_index, RESOLUTION_INFO *p_res_info);
+int MV_VPP_MIPI_Suspend(void);
+int MV_VPP_MIPI_Resume(void);
 #endif //_VPP_API_H_

@@ -436,7 +436,6 @@ void syna_lcdc_dlr_init(struct syna_lcdc_dev *dev, int num)
 {
 	dev->prev_frame = NULL;
 	dev->curr_frame = NULL;
-	dev->dhubID = (int)(long long)&VPP_dhubHandle;
 
 	/**
 	  * Refer AVIO_BCM.pdf intrNo details

@@ -475,6 +475,16 @@ int MV_VPP_Init(VPP_MEM_LIST *shm_list, vpp_config_params vpp_config_params)
 	return res;
 }
 
+int MV_VPP_MIPI_Suspend(void)
+{
+	return wrap_mipi_suspend();
+}
+
+int MV_VPP_MIPI_Resume(void)
+{
+	return wrap_mipi_resume();
+}
+
 void MV_VPP_Deinit(void)
 {
 	if (VPP_Is_Recovery_Mode())
@@ -529,3 +539,5 @@ EXPORT_SYMBOL(MV_VPP_GetResInfo);
 EXPORT_SYMBOL(MV_VPP_GetDispOutParams);
 EXPORT_SYMBOL(MV_VPP_UpdatePlaneInfo);
 EXPORT_SYMBOL(MV_VPP_GetPlaneInfo);
+EXPORT_SYMBOL(MV_VPP_MIPI_Suspend);
+EXPORT_SYMBOL(MV_VPP_MIPI_Resume);

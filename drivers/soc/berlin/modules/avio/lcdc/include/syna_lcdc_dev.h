@@ -175,3 +175,4 @@ int syna_lcdc_waitVsync(int lcdcId);
 void syna_lcdc_releaseVsync(int lcdcId);
 void syna_lcdc_hw_config(int lcdcID, SYNA_LCDC_PANEL *panel);
 void syna_lcdc_dlr_destroy(struct syna_lcdc_dev *dev);
+int syna_lcdc_suspend (int enable);

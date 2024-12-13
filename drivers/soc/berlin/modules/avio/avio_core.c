@@ -452,7 +452,10 @@ int avio_module_avio_probe(struct platform_device *pdev)
 	return err;
 }
 
-static SIMPLE_DEV_PM_OPS(avio_pmops, avio_suspend, avio_resume);
+static struct dev_pm_ops avio_pmops = {
+	SET_LATE_SYSTEM_SLEEP_PM_OPS(avio_suspend,
+		avio_resume)
+};
 
 static struct platform_driver avio_driver = {
 	.probe = avio_probe,

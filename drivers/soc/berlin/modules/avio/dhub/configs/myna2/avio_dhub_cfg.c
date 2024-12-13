@@ -146,4 +146,6 @@ void drv_dhub_config_ctx(void *h_dhub_ctx, UNSG32 avio_base)
 
 	hDhubCtx->vpp_sram_base  = avio_base + AVIO_MEMMAP_VPP128B_DHUB_REG_BASE +
 							RA_vpp128bDhub_tcm0;
+
+	hDhubCtx->avio_gbl_base = avio_base + AVIO_MEMMAP_AVIO_GBL_BASE;
 }

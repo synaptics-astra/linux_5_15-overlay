@@ -162,3 +162,8 @@ void drv_dhub_config_ctx(void *h_dhub_ctx, UNSG32 avio_base)
 	hDhubCtx->ag_sram_base   = avio_base +
 		AVIO_MEMMAP_AIO64B_DHUB_REG_BASE + RA_aio64bDhub_tcm0;
 }
+
+void dhub2nd_suspend(void *hdl, int enable)
+{
+	return;
+}

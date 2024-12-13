@@ -70,30 +70,63 @@ static void syna_lcdc_semaintr_enable(int intr, int enable)
 	semaphore_intr_enable(pSemHandle, intr, 0, enable, 0, 0, 0);
 }
 
-static void syna_lcdc_wrap_lcdcclk_enable(void)
+static void syna_lcdc_wrap_lcdcclk_enable(int lcdcID, int enable)
 {
 	unsigned int addr;
 	T32avioGbl_LCDC_CTRL lcdc_ctrl;
 
 	addr = MEMMAP_AVIO_REG_BASE + AVIO_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_LCDC_CTRL;
 	GA_REG_WORD32_READ(addr, &lcdc_ctrl.u32);
-	lcdc_ctrl.uLCDC_CTRL_lcdc1_clk_sel = 0;
-	lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkEn = 1;
-	lcdc_ctrl.uLCDC_CTRL_lcdc1_sysClk_en = 1;
 
-	lcdc_ctrl.uLCDC_CTRL_lcdc2_clk_sel = 1;
-	lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkEn = 1;
-	lcdc_ctrl.uLCDC_CTRL_lcdc2_sysClk_en = 1;
+	if (lcdcID == SYNA_LCDC_1) {
+		lcdc_ctrl.uLCDC_CTRL_lcdc1_clk_sel = 0;
+		lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkEn = enable;
+		lcdc_ctrl.uLCDC_CTRL_lcdc1_sysClk_en = enable;
 
-	lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkSel = 2;
-	lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkSwitch = 1;
-	lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkD3Switch = 0;
+		lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkSel = 2;
+		lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkSwitch = 1;
+		lcdc_ctrl.uLCDC_CTRL_lcdc1_ClkD3Switch = 0;
+	} else if (lcdcID == SYNA_LCDC_2) {
+		lcdc_ctrl.uLCDC_CTRL_lcdc2_clk_sel = 1;
+		lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkEn = enable;
+		lcdc_ctrl.uLCDC_CTRL_lcdc2_sysClk_en = enable;
 
-	lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkSel = 2;
-	lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkSwitch = 1;
-	lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkD3Switch = 0;
+		lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkSel = 2;
+		lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkSwitch = 1;
+		lcdc_ctrl.uLCDC_CTRL_lcdc2_ClkD3Switch = 0;
+	}
 
 	GA_REG_WORD32_WRITE(addr, lcdc_ctrl.u32);
+}
+
+static void syna_lcdc_wrap_vpll_enable(int lcdc_id, int enable)
+{
+	unsigned int addr;
+	T32avioGbl_AVPLLA_CLK_EN avpll_clk_en;
+
+	addr = MEMMAP_AVIO_REG_BASE + AVIO_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_AVPLLA_CLK_EN;
+	GA_REG_WORD32_READ(addr, &avpll_clk_en.u32);
+	if (enable)
+		avpll_clk_en.uAVPLLA_CLK_EN_ctrl |= (1 << lcdc_id);
+	else
+		avpll_clk_en.uAVPLLA_CLK_EN_ctrl &= ~(1 << lcdc_id);
+
+	GA_REG_WORD32_WRITE(addr, avpll_clk_en.u32);
+}
+
+static void syna_lcdc_wrap_vpll_pwron(int lcdc_id, int pwron)
+{
+	unsigned int addr;
+	T32avioGbl_SWPDWN_CTRL avpll_ctrl;
+
+	addr = MEMMAP_AVIO_REG_BASE + AVIO_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_SWPDWN_CTRL;
+	GA_REG_WORD32_READ(addr, &avpll_ctrl.u32);
+	if (lcdc_id == SYNA_LCDC_1)
+		avpll_ctrl.uSWPDWN_CTRL_VPLL0_PD = !pwron;
+	else if (lcdc_id == SYNA_LCDC_2)
+		avpll_ctrl.uSWPDWN_CTRL_VPLL1_PD = !pwron;
+
+	GA_REG_WORD32_WRITE(addr, avpll_ctrl.u32);
 }
 
 static void syna_lcdc_wrap_clkgating_disable(void)
@@ -360,6 +393,11 @@ void syna_lcdc_hw_config(int lcdcID, SYNA_LCDC_PANEL *panelcfg)
 	if (!syna_lcdc[lcdcID]->isTGConfig) {
 		memcpy(syna_lcdc[lcdcID]->panel, panelcfg, sizeof(SYNA_LCDC_PANEL));
 
+		syna_lcdc[lcdcID]->dhubID = (int)(long long)&VPP_dhubHandle;
+		syna_lcdc_wrap_vpll_pwron(lcdcID, 1);
+		syna_lcdc_wrap_vpll_enable(lcdcID, 1);
+		syna_lcdc_wrap_lcdcclk_enable(lcdcID, 1);
+
 		// FIX ME: Caller Should Differentiate CPU type or RGB i/f
 		syna_lcdc[lcdcID]->panel->intf_type = SYNA_LCDC_TYPE_DPI_RGB;
 		syna_lcdc[lcdcID]->isTGConfig = 1;
@@ -419,14 +457,19 @@ static int syna_lcdc_dev_init(void)
 {
 	int i;
 	SYNA_LCDC_PANEL *syna_panel_config;
+	unsigned int addr;
+
+	addr = SYNA_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_VPLL0_WRAP + RA_VPLL_WRAP_VPLL_CTRL;
 
 	/*FIXME: configure based on resolution configuration*/
-	GA_REG_WORD32_WRITE(MEMMAP_AVIO_REG_BASE + AVIO_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_VPLL0_WRAP+RA_VPLL_WRAP_VPLL_CTRL, 0x820);
-	GA_REG_WORD32_WRITE(MEMMAP_AVIO_REG_BASE + AVIO_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_VPLL1_WRAP + RA_VPLL_WRAP_VPLL_CTRL, 0x820);
-	GA_REG_WORD32_WRITE(MEMMAP_AVIO_REG_BASE + AVIO_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_AVPLLA_CLK_EN, 0x3F);
-	GA_REG_WORD32_WRITE(MEMMAP_AVIO_REG_BASE + AVIO_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_LCDC2_CTRL, 0x39);
+	GA_REG_WORD32_WRITE(addr, 0x820);
 
-	syna_lcdc_wrap_lcdcclk_enable();
+	addr = SYNA_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_VPLL1_WRAP + RA_VPLL_WRAP_VPLL_CTRL;
+	GA_REG_WORD32_WRITE(addr, 0x820);
+
+	addr = SYNA_MEMMAP_AVIO_GBL_BASE + RA_avioGbl_LCDC2_CTRL;
+	GA_REG_WORD32_WRITE(addr, 0x39);
+
 	syna_lcdc_wrap_clkgating_disable();
 	syna_lcdc_wrap_interrupt_enable();
 
@@ -480,9 +523,29 @@ static void drv_lcdc_exit(void *ctxt)
 	VPP_MEM_DeInitMemory(pLCDC_Ctxt->vpp_mem_lcdc_list);
 }
 
+static int drv_lcdc_suspend(void *ctxt)
+{
+	avio_trace("%s:%d:\n", __func__, __LINE__);
+
+	syna_lcdc_suspend(1);
+
+	return 0;
+}
+
+static int drv_lcdc_resume(void *ctxt)
+{
+	avio_trace("%s:%d:\n", __func__, __LINE__);
+
+	syna_lcdc_suspend(0);
+
+	return 0;
+}
+
 static const AVIO_MODULE_FUNC_TABLE lcdc_drv_fops = {
 	.init = drv_lcdc_init,
 	.exit = drv_lcdc_exit,
+	.save_state = drv_lcdc_suspend,
+	.restore_state = drv_lcdc_resume
 };
 
 int avio_module_drv_lcdc_probe(struct platform_device *dev)
@@ -496,4 +559,50 @@ int avio_module_drv_lcdc_probe(struct platform_device *dev)
 			&lcdc_ctx, &lcdc_drv_fops);
 
 	return res;
+}
+
+void syna_lcdc_TG_Reset (struct syna_lcdc_dev *dev)
+{
+	syna_lcdc_writel(dev, LCDC_REG_LCDCCR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_VSTR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_VFTR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_VATR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_VETR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_HSTR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_HFTR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_HADSTR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_HAPWR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_HETR, 0);
+
+	syna_lcdc_writel(dev, LCDC_REG_INDXSR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_INDYSR, 0);
+	syna_lcdc_writel(dev, LCDC_REG_INTER, 0);
+}
+
+int syna_lcdc_suspend(int enable)
+{
+	int i;
+
+	for (i = 0; i < SYNA_LCDC_MAX; i++) {
+		if (syna_lcdc[i]->isTGConfig) {
+			if (enable) {
+				syna_lcdc[i]->bcm_enable = 0;
+				syna_lcdc_TG_Reset(syna_lcdc[i]);
+				syna_lcdc_wrap_vpll_enable(i, !enable);
+				syna_lcdc_wrap_vpll_pwron(i, !enable);
+				syna_lcdc_wrap_lcdcclk_enable(i, !enable);
+			} else {
+				syna_lcdc_wrap_vpll_pwron(i, !enable);
+				syna_lcdc_wrap_vpll_enable(i, !enable);
+				syna_lcdc_wrap_lcdcclk_enable(i, !enable);
+
+				/* Reset the flag to enable Re-Trigger of
+				 * TG config from user.
+				 */
+				syna_lcdc[i]->isTGConfig = 0;
+			}
+		}
+	}
+
+	return 0;
 }

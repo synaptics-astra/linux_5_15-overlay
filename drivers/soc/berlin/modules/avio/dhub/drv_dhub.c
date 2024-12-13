@@ -329,6 +329,23 @@ static void drv_dhub_close(void *h_dhub_ctx)
 	drv_dhub_finalize_dhub(h_dhub_ctx);
 }
 
+static int drv_dhub_suspend(void *h_dhub_ctx)
+{
+	avio_trace("%s:%d:\n", __func__, __LINE__);
+	wrap_DhubEnableAutoPush(false, true, 60);
+	dhub2nd_suspend(h_dhub_ctx, 1);
+
+	return 0;
+}
+
+static int drv_dhub_resume(void *h_dhub_ctx)
+{
+	avio_trace("%s:%d:\n", __func__, __LINE__);
+	dhub2nd_suspend(h_dhub_ctx, 0);
+
+	return 0;
+}
+
 static const AVIO_MODULE_FUNC_TABLE dhub_drv_fops = {
 	.config = drv_dhub_config,
 	.ioctl_unlocked	 = drv_dhub_ioctl_unlocked,
@@ -336,6 +353,8 @@ static const AVIO_MODULE_FUNC_TABLE dhub_drv_fops = {
 	.close	    = drv_dhub_close,
 	.enable_irq		 = drv_dhub_enable_irq,
 	.disable_irq		= drv_dhub_disable_irq,
+	.restore_state = drv_dhub_resume,
+	.save_state = drv_dhub_suspend
 };
 
 int avio_module_drv_dhub_probe(struct platform_device *pdev)

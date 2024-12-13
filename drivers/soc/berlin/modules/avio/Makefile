@@ -134,6 +134,7 @@ AVIO_INC_PATH += -I$(AVIO_ABS_PATH)/vpp/ca/include/asxxx
 AVIO_VPP_API_OBJS += vpp/ca/source/hal_vpp_ntz.o
 AVIO_VPP_API_OBJS += vpp/common/source/bcmbuf.o
 AVIO_VPP_API_OBJS += vpp/common/source/framequeue.o
+endif
 
 AVIO_INC_PATH += -I$(AVIO_ABS_PATH)/mipi/include
 AVIO_INC_PATH += -I$(AVIO_ABS_PATH)/mipi/tz
@@ -148,8 +149,6 @@ AVIO_VPP_API_OBJS += mipi/tz/ca/tee_ca_mipi.o
 endif
 else
 AVIO_VPP_API_OBJS += mipi/ntz/mipi_ntz.o
-endif
-
 endif
 
 ###############################################################################
@@ -235,6 +234,10 @@ endif
 AVIO_DHUB_CFG_OBJS += vpp/configs/vsxxx/drv_vpp_cfg.o
 AVIO_DHUB_CFG_OBJS += dhub/configs/vsxxx/avio_dhub_cfg.o
 AVIO_DHUB_CFG_OBJS += dhub/configs/vsxxx/hal_dhub_ext.o
+else
+ifeq ($(CONFIG_AVIO_MYNA2),y)
+AVIO_DHUB_CFG_OBJS += dhub/configs/myna2/hal_dhub_ext.o
+endif
 endif
 
 AVIO_CFG_OBJS := $(AVIO_DHUB_CFG_OBJS)

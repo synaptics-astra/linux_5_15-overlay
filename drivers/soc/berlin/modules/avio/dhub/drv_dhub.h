@@ -23,6 +23,7 @@ typedef struct _DHUB_CONTEXT_ {
 	UINT32 vpp_sram_base;
 	UINT32 ag_sram_base;
 	UINT32 vpp_bcm_base;
+	UINT32 avio_gbl_base;
 
 	DHUB_CONFIG_INFO dhub_config_info[DHUB_ID_MAX];
 	UNSG32 dhub_config_count;

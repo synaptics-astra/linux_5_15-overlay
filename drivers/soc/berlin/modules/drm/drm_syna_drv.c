@@ -93,7 +93,7 @@ static int syna_early_load(struct drm_device *dev)
 	if (err != 0) {
 		goto err_gem_cleanup;
 	}
-
+	/* dsi panel init */
 	/* Initialise the Device specific init*/
 	err = syna_vpp_dev_init(dev);
 	if (err) {
@@ -329,6 +329,7 @@ static int syna_probe(struct platform_device *pdev)
 	if(ret)
 		DRM_ERROR("Sysfs suspend entry not created %d",ret);
 
+
 	if (IS_ENABLED(CONFIG_DRM_FBDEV_EMULATION) &&
 		IS_ENABLED(CONFIG_FRAMEBUFFER_CONSOLE))
 		drm_fbdev_generic_setup(ddev, 32);
@@ -368,14 +369,41 @@ static const struct of_device_id drm_match[] = {
 	{},
 };
 
+static int syna_drm_suspend(struct device *dev)
+{
+	struct drm_device *ddev;
+
+	DRM_DEBUG_DRIVER("%s:%d\n", __func__, __LINE__);
+
+	ddev = platform_get_drvdata(to_platform_device(dev));
+	drm_fb_helper_set_suspend_unlocked(ddev->fb_helper, 1);
+	drm_mode_config_helper_suspend(ddev);
+	return 0;
+}
+
+static int syna_drm_resume(struct device *dev)
+{
+	struct drm_device *ddev;
+
+	DRM_DEBUG_DRIVER("%s:%d\n", __func__, __LINE__);
+
+	ddev = platform_get_drvdata(to_platform_device(dev));
+	drm_mode_config_helper_resume(ddev);
+	drm_fb_helper_set_suspend_unlocked(ddev->fb_helper, 0);
+	return 0;
+}
+
+static SIMPLE_DEV_PM_OPS(syna_drm_pmops, syna_drm_suspend, syna_drm_resume);
+
 static struct platform_driver syna_platform_driver = {
 	.probe = syna_probe,
 	.remove = syna_remove,
 	.shutdown = syna_shutdown,
 	.driver = {
-		   .owner = THIS_MODULE,
-		   .name = DRIVER_NAME,
-		   .of_match_table = drm_match,
+		.owner = THIS_MODULE,
+		.name = DRIVER_NAME,
+		.of_match_table = drm_match,
+		.pm = &syna_drm_pmops,
 	},
 };
 

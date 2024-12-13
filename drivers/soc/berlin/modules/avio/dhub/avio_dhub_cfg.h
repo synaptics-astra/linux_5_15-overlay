@@ -75,5 +75,6 @@ typedef struct DHUB_CONFIG_INFO_s {
 int drv_dhub_initialize_dhub(void *h_dhub_ctx);
 void drv_dhub_finalize_dhub(void *h_dhub_ctx);
 void drv_dhub_config_ctx(void *h_dhub_ctx, UNSG32 avio_base);
+void dhub2nd_suspend(void *hdl, int enable);
 
 #endif //__AVIO_DHUB_CFG_H__

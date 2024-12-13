@@ -11,6 +11,8 @@ typedef struct _MIPI_DSI_FOPS_ {
 			     vpp_config_params vpp_config_param);
 	int (*MIPI_DSI_Send_Cmd)(unsigned int cmdsize, unsigned char *pcmd);
 	void (*MIPI_DSI_DeInit)(void);
+	int (*MIPI_DSI_Suspend)(void);
+	int (*MIPI_DSI_Resume)(void);
 }MIPI_DSI_FOPS;
 
 void wrap_mipi_initialize_fops(MIPI_DSI_FOPS *mipi_fops);
@@ -20,5 +22,8 @@ int wrap_mipi_initialize(struct device *dev,
 int wrap_mipi_send_panel_cmd(unsigned int cmdsize, unsigned char *pcmd);
 
 void wrap_mipi_deinit(void);
+
+int wrap_mipi_suspend(void);
+int wrap_mipi_resume(void);
 
 #endif //_HAL_MIPI_WRAP_H_

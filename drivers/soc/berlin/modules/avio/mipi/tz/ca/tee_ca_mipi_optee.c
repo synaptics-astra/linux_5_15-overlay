@@ -19,6 +19,8 @@
 
 #define MIPI_DSI_CONFIG			0x12
 #define MIPI_DSI_PANEL_SND_CMD		0x13
+#define MIPI_DSI_SUSPEND		0x14
+#define MIPI_DSI_RESUME		0x15
 
 typedef struct __MIPI_CA_CONTEXT__ {
 	struct tee_ioctl_open_session_arg sess_arg;
@@ -182,6 +184,7 @@ static void mipi_finalize(void)
 				 g_mipiCaContext.sess_arg.session);
 
 	tee_client_close_context(g_mipiCaContext.context);
+	g_mipiCaContext.initialized = 0;
 }
 
 int TZ_mipi_dsi_panel_send_cmd(unsigned int cmdsize, unsigned char *pcmd)
@@ -221,9 +224,67 @@ void TZ_MIPI_DeInit(void)
 	mipi_finalize();
 }
 
+int TZ_MIPI_Suspend(void)
+{
+	struct tee_ioctl_invoke_arg arg;
+	struct tee_param param[2];
+	int ret;
+
+	if (!g_mipiCaContext.initialized)
+		return -ENODEV;
+
+	memset(&arg, 0, sizeof(arg));
+	arg.func = MIPI_DSI_SUSPEND;
+	arg.num_params = 1;
+	arg.session = g_mipiCaContext.sess_arg.session;
+
+	memset(param, 0, sizeof(param));
+	param[0].attr = TEE_IOCTL_PARAM_ATTR_TYPE_VALUE_OUTPUT;
+	param[0].u.value.a = 0xDEADBEEF;
+
+	ret = tee_client_invoke_func(g_mipiCaContext.context, &arg, param);
+	if (ret < 0 || arg.ret != 0 || param[0].u.value.a != 0 ) {
+		pr_err("fail to invoke command(%x): ret = %x,"
+				"TEE err: 0x%x\n", MIPI_DSI_SUSPEND,
+				ret, arg.ret);
+	}
+
+	return ret;
+}
+
+int TZ_MIPI_Resume(void)
+{
+	struct tee_ioctl_invoke_arg arg;
+	struct tee_param param[2];
+	int ret;
+
+	if (!g_mipiCaContext.initialized)
+		return -ENODEV;
+
+	memset(&arg, 0, sizeof(arg));
+	arg.func = MIPI_DSI_RESUME;
+	arg.num_params = 1;
+	arg.session = g_mipiCaContext.sess_arg.session;
+
+	memset(param, 0, sizeof(param));
+	param[0].attr = TEE_IOCTL_PARAM_ATTR_TYPE_VALUE_OUTPUT;
+	param[0].u.value.a = 0xDEADBEEF;
+
+	ret = tee_client_invoke_func(g_mipiCaContext.context, &arg, param);
+	if (ret < 0 || arg.ret != 0 || param[0].u.value.a != 0 ) {
+		pr_err("fail to invoke command(%x): ret = %x,"
+				"TEE err: 0x%x\n", MIPI_DSI_RESUME,
+				ret, arg.ret);
+	}
+
+	return ret;
+}
+
 void wrap_mipi_initialize_fops(MIPI_DSI_FOPS *mipi_fops)
 {
 	mipi_fops->MIPI_DSI_Init = TZ_MIPI_Init;
 	mipi_fops->MIPI_DSI_Send_Cmd = TZ_mipi_dsi_panel_send_cmd;
 	mipi_fops->MIPI_DSI_DeInit = TZ_MIPI_DeInit;
+	mipi_fops->MIPI_DSI_Suspend = TZ_MIPI_Suspend;
+	mipi_fops->MIPI_DSI_Resume = TZ_MIPI_Resume;
 }
