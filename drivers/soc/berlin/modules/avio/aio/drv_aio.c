@@ -72,6 +72,40 @@ error_enable_clk:
 	return -EINVAL;
 }
 
+static int drv_aio_clk_prepare(struct aio_priv *aio, bool enable)
+{
+	int i, j, ret;
+	struct clk *l_clk;
+
+	if (IS_ERR(aio->a_clk[0])) {
+		dev_err(aio->dev, "clk handle not initialized\n");
+		return -EINVAL;
+	}
+
+	for (i = 0; i < AIO_CLK_MAX; i++) {
+		l_clk = aio->a_clk[i];
+		if (enable) {
+			ret = clk_prepare_enable(l_clk);
+			if (ret) {
+				avio_trace("clk(%d) enable error\n", i);
+				goto error_enable_clk;
+			}
+		} else {
+			clk_disable_unprepare(l_clk);
+		}
+	}
+
+	return 0;
+
+error_enable_clk:
+	for (j = i - 1; j >= 0; j--) {
+		l_clk = aio->a_clk[j];
+		clk_disable_unprepare(l_clk);
+	}
+
+	return -EINVAL;
+}
+
 static int drv_aio_init(void *h_aio_ctx)
 {
 	struct aio_priv *aio = h_aio_ctx;
@@ -222,14 +256,6 @@ static int avio_module_drv_aio_config(void *h_aio_ctx, void *p)
 	return ret;
 }
 
-static void aio_clock_gate(void *h_aio_ctx)
-{
-	struct aio_priv *aio = h_aio_ctx;
-
-	AIO_PLL_POWER_CTRL(false);
-	drv_aio_exit_clk(aio);
-}
-
 static int avio_module_drv_aio_suspend(void *h_aio_ctx)
 {
 	struct aio_priv *aio = h_aio_ctx;
@@ -245,7 +271,8 @@ static int avio_module_drv_aio_suspend(void *h_aio_ctx)
 	for (i = 0; i < ARRAY_SIZE(avio_gbl); i++)
 		avio_gbl[i].v = readl_relaxed(aio->gbl_base + avio_gbl[i].addr);
 
-	aio_clock_gate(h_aio_ctx);
+	AIO_PLL_POWER_CTRL(false);
+	drv_aio_clk_prepare(aio, false);
 	return 0;
 }
 
@@ -255,7 +282,7 @@ static int avio_module_drv_aio_resume(void *h_aio_ctx)
 	u32 i;
 	struct reg_item *p;
 
-	drv_aio_init_clk(aio);
+	drv_aio_clk_prepare(aio, true);
 	AIO_PLL_POWER_CTRL(true);
 	p = aio->context;
 	for (i = 0; i < aio->item_cn; i++, p++)
