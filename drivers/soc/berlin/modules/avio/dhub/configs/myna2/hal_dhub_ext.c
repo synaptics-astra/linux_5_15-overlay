@@ -21,20 +21,26 @@ void dhub2nd_suspend(void *hdl, int enable)
 {
 	DHUB_CTX *hDhubCtx = (DHUB_CTX *)hdl;
 	unsigned int vppSramPwrCtl;
+	unsigned int aioSramPwrCtl;
 	unsigned int avioGblCtrl;
 
 	AVIO_REG_WORD32_READ(hDhubCtx->avio_gbl_base + RA_avioGbl_VPP128bDHUB_SRAMPWR + RA_SRAMPWR_ctrl, &vppSramPwrCtl);
+	AVIO_REG_WORD32_READ(hDhubCtx->avio_gbl_base + RA_avioGbl_AIO64bDHUB_SRAMPWR + RA_SRAMPWR_ctrl, &aioSramPwrCtl);
 	AVIO_REG_WORD32_READ(hDhubCtx->avio_gbl_base +  RA_avioGbl_CTRL, &avioGblCtrl);
 
 	if (enable) {
 		AVIO_REG_WORD32_WRITE(hDhubCtx->avio_gbl_base + RA_avioGbl_VPP128bDHUB_SRAMPWR + RA_SRAMPWR_ctrl,
 			(vppSramPwrCtl | 0x7));
+		AVIO_REG_WORD32_WRITE(hDhubCtx->avio_gbl_base + RA_avioGbl_AIO64bDHUB_SRAMPWR + RA_SRAMPWR_ctrl,
+			(aioSramPwrCtl | 0x7));
 		AVIO_REG_WORD32_WRITE(hDhubCtx->avio_gbl_base + RA_avioGbl_CTRL,
-			(avioGblCtrl | 0x4));
+			(avioGblCtrl | 0x5));
 	} else {
 		AVIO_REG_WORD32_WRITE(hDhubCtx->avio_gbl_base + RA_avioGbl_VPP128bDHUB_SRAMPWR + RA_SRAMPWR_ctrl,
 			(vppSramPwrCtl & ~0x7));
+		AVIO_REG_WORD32_WRITE(hDhubCtx->avio_gbl_base + RA_avioGbl_AIO64bDHUB_SRAMPWR + RA_SRAMPWR_ctrl,
+			(aioSramPwrCtl & ~0x7));
 		AVIO_REG_WORD32_WRITE(hDhubCtx->avio_gbl_base +  RA_avioGbl_CTRL,
-			(avioGblCtrl & ~0x4));
+			(avioGblCtrl & ~0x5));
 	}
 }
