@@ -17,4 +17,5 @@ void isp_bcm_configure(int path);
 void *isp_bcm_get_next_bcmbuf(void);
 unsigned int is_isp_bcm_buffer_full(void);
 void isp_bcm_deconfigure(void);
+void isp_bcm_update_interrupt_mux(int path, int isConfigure);
 #endif

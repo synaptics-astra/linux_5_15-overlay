@@ -84,6 +84,13 @@ enum vvcam_isp_port_pad_e {
     VVCAM_ISP_PORT_PAD_NR,
 };
 
+#ifdef DOLPHIN
+enum vvcam_isp_mtr_state_e {
+    ISP_MTR_IDLE_STATE = 0,
+    ISP_MTR_RUNNING_STATE = 1
+};
+#endif
+
 #define VVCAM_ISP_PAD_NR (VVCAM_ISP_PORT_NR * VVCAM_ISP_PORT_PAD_NR)
 
 struct vvcam_isp_mbus_fmt {
@@ -155,6 +162,8 @@ struct vvcam_isp_dev {
 
 #ifdef DOLPHIN
     uint8_t mmu_enabled;
+    uint8_t bcm_conf_ref_count;
+    enum vvcam_isp_mtr_state_e mtr_state;
     struct device *alloc_dev[MAX_MEMORY_DEVICE];
     struct isp_dma_buf *dnr3_buf;
     struct work_struct  isp_work;

@@ -109,6 +109,7 @@ struct vvcam_video_dev {
     uint32_t pipeline;
     struct vvcam_video_event_shm event_shm;
 #ifdef DOLPHIN
+    struct v4l2_ctrl_handler ctrl_handler;
     uint8_t is_first_buffer;
     uint8_t mmu_enabled;
     uint8_t port_num;

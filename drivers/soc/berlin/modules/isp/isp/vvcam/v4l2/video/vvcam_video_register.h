@@ -57,6 +57,18 @@
 #define __VVCAM_VIDEO_REGISTER_H__
 #include "vvcam_video_driver.h"
 
+#ifdef DOLPHIN
+enum vvcam_video_port_pad_e {
+	VVCAM_VIDEO_PORT_PAD_MP = 0x0,
+	VVCAM_VIDEO_PORT_PAD_SP1,
+	VVCAM_VIDEO_PORT_PAD_SP2,
+	VVCAM_VIDEO_PORT_PAD_RAW,
+	VVCAM_VIDEO_PORT_PAD_NR,
+};
+#define VVCAM_VIDEO_CID_IOMMU_ENABLED      (VVCAM_VIDEO_CID_IOMMU_BASE + 0x0000)
+
+#endif
+
 int vvcam_video_register(struct vvcam_media_dev *vvcam_mdev, int port);
 int vvcam_video_unregister(struct vvcam_media_dev *vvcam_mdev, int port);
 

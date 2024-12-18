@@ -27,7 +27,7 @@
 #define ISP_INTR_SRC1      0x1
 #define ISP_INTR_SRC2      0x1F
 #define CSI_DEVICES_MAX    0x2
-#define BCM_MAX_BUFFERS    0x4
+#define BCM_MAX_BUFFERS    0x8
 
 #define CONFIG_DOLPHIN_ISPSS_REGAREA_BASE          0xf9100000
 
@@ -61,6 +61,7 @@ struct Isp_Bcm_Ctx {
 	uint8_t         curr_buffer;
 	struct IspCoreBcmBuf   buffers[BCM_MAX_BUFFERS]; //MP0/SP1/SP2 registers
 	struct mutex bcm_lock;
+	uint16_t        current_flag;
 };
 
 static struct Isp_Bcm_Ctx *gpBcmCtx;
@@ -234,6 +235,7 @@ void isp_bcm_configure(int path)
 	}
 
 	mutex_lock(&pBcmCtx->bcm_lock);
+	pBcmCtx->current_flag = flag;
 	// TODO Use src2
 	BCM_SchedSetMux(qid, ISP_INTR_SRC1);
 	// connect second interrupt source to isp queue
@@ -253,14 +255,51 @@ void isp_bcm_deconfigure(void)
 	struct Isp_Bcm_Ctx *pBcmCtx = gpBcmCtx;
 	uint16_t qid = BCM_SCHED_Q9;
 
-	BCM_SCHED_Flush(1 << qid);
-
 	mutex_lock(&pBcmCtx->bcm_lock);
+	BCM_SCHED_Flush(1 << qid);
 	// TODO Use src2
 	BCM_SchedSetMux(qid, 0x1F);
 	ISPSS_REG_WRITE32( MEMMAP_ISP_BCM_REG_BASE + RA_ISP2BCMIntCtrl_Ctrl, 0x0);
 	ISPSS_REG_WRITE32( MEMMAP_ISP_BCM_REG_BASE + RA_ISP2BCMIntCtrl_Mask1, 0);
 	mutex_unlock(&pBcmCtx->bcm_lock);
+}
+
+/*
+ * Function updates the interrupt mask register, when one of the streaming path
+ * is opened or closed.
+ * */
+void isp_bcm_update_interrupt_mux(int path, int isConfigure)
+{
+	uint16_t flag = 0x1;
+	struct Isp_Bcm_Ctx *pBcmCtx = gpBcmCtx;
+
+	switch (path) {
+	case ISPSS_MTR_PATH_MP0_WR:
+	case ISPSS_MTR_PATH_MP1_WR:
+		flag = 1 << MP_YCBCR_FRAME_END_BIT;
+		break;
+	case ISPSS_MTR_PATH_SP2_WR0:
+	case ISPSS_MTR_PATH_SP2_WR1:
+		flag = 1 << SP2_YCBCR_FRAME_END_BIT;
+		break;
+	default:
+		break;
+	}
+
+	mutex_lock(&pBcmCtx->bcm_lock);
+	if (isConfigure)
+		pBcmCtx->current_flag |= flag;
+	else
+		pBcmCtx->current_flag &= ~flag;
+
+	ISPSS_REG_WRITE32(MEMMAP_ISP_BCM_REG_BASE + RA_ISP2BCMIntCtrl_Ctrl, 0x0);
+	ISPSS_REG_WRITE32(MEMMAP_ISP_BCM_REG_BASE + RA_ISP2BCMIntCtrl_Mask1, pBcmCtx->current_flag);
+	//IntEn bit 1, IntMode bit 1 = 0
+	ISPSS_REG_WRITE32(MEMMAP_ISP_BCM_REG_BASE + RA_ISP2BCMIntCtrl_Ctrl, 0x02);
+	//IntEn bit 1, IntMode bit 1 =1
+	//ISPSS_REG_WRITE32(MEMMAP_ISP_BCM_REG_BASE + RA_ISP2BCMIntCtrl_Ctrl, 0x12);
+	mutex_unlock(&pBcmCtx->bcm_lock);
+
 }
 
 /*****************************************************************************
@@ -269,11 +308,16 @@ void isp_bcm_deconfigure(void)
 void *isp_bcm_get_next_bcmbuf(void)
 {
 	struct Isp_Bcm_Ctx *pBcmCtx = gpBcmCtx;
+	void* pBuffer = NULL;
 
+	mutex_lock(&pBcmCtx->bcm_lock);
 	pBcmCtx->curr_buffer++;
 	if (pBcmCtx->curr_buffer < 0 || pBcmCtx->curr_buffer >= BCM_MAX_BUFFERS)
 		pBcmCtx->curr_buffer = 0;
-	return pBcmCtx->buffers[pBcmCtx->curr_buffer].core_bcm_buf;
+
+	pBuffer = (void*) pBcmCtx->buffers[pBcmCtx->curr_buffer].core_bcm_buf;
+	mutex_unlock(&pBcmCtx->bcm_lock);
+	return pBuffer;
 }
 EXPORT_SYMBOL(isp_bcm_get_next_bcmbuf);
 
