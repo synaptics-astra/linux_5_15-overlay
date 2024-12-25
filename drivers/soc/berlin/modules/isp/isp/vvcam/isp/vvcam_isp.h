@@ -92,6 +92,13 @@ typedef struct {
     uint32_t value;
 } vvcam_isp_reg_t;
 
+#ifdef DOLPHIN
+typedef struct {
+    uint32_t addr;
+    uint32_t size;
+} vvcam_bcm_array_t;
+#endif
+
 #define VVCAM_ISP_IOC_MAGIC 'v'
 #define VVCAM_ISP_RESET             _IOW(VVCAM_ISP_IOC_MAGIC, 0x01, uint32_t)
 #define VVCAM_ISP_READ_REG          _IOWR(VVCAM_ISP_IOC_MAGIC, 0x02, vvcam_isp_reg_t)
@@ -99,5 +106,8 @@ typedef struct {
 #define VVCAM_ISP_SUBSCRIBE_EVENT   _IOW(VVCAM_ISP_IOC_MAGIC, 0x04, vvcam_subscription_t)
 #define VVCAM_ISP_UNSUBSCRIBE_EVENT _IOW(VVCAM_ISP_IOC_MAGIC, 0x05, vvcam_subscription_t)
 #define VVCAM_ISP_DQEVENT           _IOR(VVCAM_ISP_IOC_MAGIC, 0x06, vvcam_event_t)
+#ifdef DOLPHIN
+#define VVCAM_ISP_WRITE_BCM_ARRAY   _IOW(VVCAM_ISP_IOC_MAGIC, 0x07, vvcam_bcm_array_t)
+#endif
 
 #endif

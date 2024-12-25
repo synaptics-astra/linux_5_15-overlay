@@ -431,6 +431,7 @@ int ISPSS_BCMDHUB_Raw_To_Commit(uint32_t *start, int size)
 	return ISPSS_OK;
 
 }
+EXPORT_SYMBOL(ISPSS_BCMDHUB_Raw_To_Commit);
 
 /*******************************************************************************
  * FUNCTION: commit cfgQ which contains BCM DHUB programming info to interrupt service routine

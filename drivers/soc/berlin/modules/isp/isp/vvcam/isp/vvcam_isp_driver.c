@@ -75,6 +75,7 @@
 #include "vvcam_isp.h"
 #include "vvcam_event.h"
 #include "vvcam_isp_procfs.h"
+#include "ispSS_bcmbuf.h"
 
 #ifdef DOLPHIN
 #define ISP_GLOBAL_BASE         0x40000
@@ -84,6 +85,8 @@
 #define ISP_CORE_BASE           0x60000
 #define ISP_ISP_INTR_STS_REG    0x5c4
 #define ISP_ISP_INTR_CLR_REG    0x5c8
+
+#define MAX_SENSOR              0x2
 #endif
 
 
@@ -189,6 +192,10 @@ static long vvcam_isp_ioctl(struct file *file,
     vvcam_subscription_t sub;
     vvcam_event_t event;
     int ret = 0;
+#ifdef DOLPHIN
+    vvcam_bcm_array_t bcm_array;
+    uint64_t tmp_addr;
+#endif
 
     isp_fh = file->private_data;
     isp_dev = isp_fh->isp_dev;
@@ -240,6 +247,18 @@ static long vvcam_isp_ioctl(struct file *file,
             break;
         ret = copy_to_user((void __user *)arg, &event, sizeof(event));
         break;
+#ifdef DOLPHIN
+    case VVCAM_ISP_WRITE_BCM_ARRAY:
+        ret = copy_from_user(&bcm_array, (void __user *)arg, sizeof(bcm_array));
+        if (ret)
+            break;
+        tmp_addr = bcm_array.addr;
+        ret = ISPSS_BCMDHUB_Raw_To_Commit((uint32_t *)tmp_addr, bcm_array.size);
+        if (ret)
+            pr_err("BCM commit failed %d\n", ret);
+
+        break;
+#endif
     default:
         ret = -EINVAL;
         break;
@@ -288,8 +307,9 @@ static int vvcam_isp_parse_params(struct vvcam_isp_dev *isp_dev,
 {
     struct resource *res;
 #ifdef DOLPHIN
-    struct gpio_desc *reset_gpio;
-    struct gpio_desc *enable_gpio;
+    struct gpio_desc *reset_gpio[MAX_SENSOR];
+    struct gpio_desc *enable_gpio[MAX_SENSOR];
+    int i = 0;
 #endif
 
     res =  platform_get_resource(pdev, IORESOURCE_MEM, 0);
@@ -304,7 +324,7 @@ static int vvcam_isp_parse_params(struct vvcam_isp_dev *isp_dev,
 #else
     isp_dev->base = devm_ioremap_resource(&pdev->dev, res);
 #endif
-     if (IS_ERR(isp_dev->base)) {
+    if (IS_ERR(isp_dev->base)) {
         dev_err(&pdev->dev, "can't remap device resource info\n");
         return PTR_ERR(isp_dev->base);
     }
@@ -315,17 +335,19 @@ static int vvcam_isp_parse_params(struct vvcam_isp_dev *isp_dev,
         return -ENXIO;
     }
 #ifdef DOLPHIN
-    reset_gpio = devm_gpiod_get_optional(&pdev->dev, "reset", GPIOD_OUT_LOW);
-    if (IS_ERR(reset_gpio))
-        dev_err(&pdev->dev, "failed to fetch reset pin of sensor device..!\n");
-    else
-        gpiod_set_value_cansleep(reset_gpio, 1);
+    for (i = 0; i < MAX_SENSOR; i++) {
+        reset_gpio[i] = devm_gpiod_get_index(&pdev->dev, "reset", i, GPIOD_OUT_LOW);
+        if (IS_ERR(reset_gpio[i]))
+            dev_err(&pdev->dev, "failed to fetch reset pin of sensor device %d!\n", i);
+        else
+            gpiod_set_value_cansleep(reset_gpio[i], 1);
 
-    enable_gpio = devm_gpiod_get_optional(&pdev->dev, "enable", GPIOD_OUT_LOW);
-    if (IS_ERR(enable_gpio))
-        dev_err(&pdev->dev, "failed to fetch enable pin of sensor device..!\n");
-    else
-        gpiod_set_value_cansleep(enable_gpio, 1);
+        enable_gpio[i] = devm_gpiod_get_index(&pdev->dev, "enable", i, GPIOD_OUT_LOW);
+        if (IS_ERR(enable_gpio[i]))
+            dev_err(&pdev->dev, "failed to fetch enable pin of sensor device %d!\n", i);
+        else
+            gpiod_set_value_cansleep(enable_gpio[i], 1);
+    }
 #else
     isp_dev->mi_irq = platform_get_irq(pdev, 1);
     if (isp_dev->mi_irq < 0) {
@@ -385,7 +407,7 @@ static int vvcam_isp_probe(struct platform_device *pdev)
     isp_dev->dev = &pdev->dev;
 #ifdef DOLPHIN
     fwnode_property_read_u32(of_fwnode_handle(pdev->dev.of_node),
-                "id", &isp_dev->id);
+            "id", &isp_dev->id);
 #else
     isp_dev->id  = pdev->id;
 #endif
@@ -529,31 +551,31 @@ static int vvcam_isp_runtime_resume(struct device *dev)
 }
 
 static const struct dev_pm_ops vvcam_isp_pm_ops = {
-        SET_SYSTEM_SLEEP_PM_OPS(vvcam_isp_system_suspend, vvcam_isp_system_resume)
-        SET_RUNTIME_PM_OPS(vvcam_isp_runtime_suspend, vvcam_isp_runtime_resume, NULL)
+    SET_SYSTEM_SLEEP_PM_OPS(vvcam_isp_system_suspend, vvcam_isp_system_resume)
+    SET_RUNTIME_PM_OPS(vvcam_isp_runtime_suspend, vvcam_isp_runtime_resume, NULL)
 };
 
 static const struct of_device_id vvcam_isp_of_match[] = {
-        //TODO review string
+    //TODO review string
 #ifdef DOLPHIN
-        {.compatible = "verislicon,isp",},
+    {.compatible = "verislicon,isp",},
 #else
-        {.compatible = "verisilicon,isp",},
+    {.compatible = "verisilicon,isp",},
 #endif
-        { /* sentinel */ },
+    { /* sentinel */ },
 };
 
 MODULE_DEVICE_TABLE(of, vvcam_isp_of_match);
 
 static struct platform_driver vvcam_isp_driver = {
-        .probe  = vvcam_isp_probe,
-        .remove = vvcam_isp_remove,
-        .driver = {
-                .name           = VVCAM_ISP_NAME,
-                .owner          = THIS_MODULE,
-                .of_match_table = vvcam_isp_of_match,
-                .pm             = &vvcam_isp_pm_ops,
-        }
+    .probe  = vvcam_isp_probe,
+    .remove = vvcam_isp_remove,
+    .driver = {
+        .name           = VVCAM_ISP_NAME,
+        .owner          = THIS_MODULE,
+        .of_match_table = vvcam_isp_of_match,
+        .pm             = &vvcam_isp_pm_ops,
+    }
 };
 
 static int __init vvcam_isp_init_module(void)
