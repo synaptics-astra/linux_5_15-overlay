@@ -9,17 +9,6 @@
 	fragment@0 {
 		target-path = "/soc";
 		__overlay__ {
-			isp_vsi: isp_vsi@f9100000 {
-				status = "okay";
-				reset-gpios = <&expander1 6 GPIO_ACTIVE_HIGH>;
-				enable-gpio = <&expander1 7 GPIO_ACTIVE_HIGH>;
-			};
-		};
-	};
-
-	fragment@1 {
-		target-path = "/soc";
-		__overlay__ {
 			isp_vsi_video: isp_vsi_video {
 				status = "okay";
 				compatible = "verisilicon,video";
@@ -71,7 +60,7 @@
         	};
 	};
 
-	fragment@2 {
+	fragment@1 {
 		target-path = "/soc";
 		__overlay__ {
 			isp_vsi_subdev: isp_vsi_subdev {

@@ -544,8 +544,8 @@
 
 &isp_vsi {
 	status = "okay";
-	reset-gpios = <&expander1 0 GPIO_ACTIVE_HIGH>;
-	enable-gpio = <&expander1 4 GPIO_ACTIVE_HIGH>;
+	reset-gpios = <&expander1 0 0>, <&expander1 6 0>;
+	enable-gpios = <&expander1 4 0>, <&expander1 7 0>;
 };
 
 &isp_vsi_video {

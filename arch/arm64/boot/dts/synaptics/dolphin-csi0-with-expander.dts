@@ -25,8 +25,8 @@
 		__overlay__ {
 			isp_vsi: isp_vsi@f9100000 {
 				status = "okay";
-				reset-gpios = <&expander2 1 GPIO_ACTIVE_HIGH>;
-				enable-gpio = <&expander2 0 GPIO_ACTIVE_HIGH>;
+				reset-gpios = <&expander2 1 0>, <&expander1 6 0>;
+				enable-gpios = <&expander2 0 0>, <&expander1 7 0>;
 			};
 		};
     	};
