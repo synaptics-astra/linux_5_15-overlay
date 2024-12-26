@@ -124,6 +124,12 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 			 goto err_syna_modeset_createEntries;
 		}
 
+#ifdef USE_DOLPHIN
+		if (plane_id == PLANE_PIP &&
+			dev_priv->vpp_config_param.display_mode == VPP_VOUT_DUAL_MODE_PIP)
+			continue;
+#endif
+
 		dev_priv->plane_prop[plane_id].zpos =
 			drm_property_create_range(dev, 0, "zpos", 0, MAX_NUM_CPCB_ZORDERS);
 		if (!dev_priv->plane_prop[plane_id].zpos) {
