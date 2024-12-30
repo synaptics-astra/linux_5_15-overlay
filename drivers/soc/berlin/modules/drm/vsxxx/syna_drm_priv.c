@@ -131,7 +131,7 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 #endif
 
 		dev_priv->plane_prop[plane_id].zpos =
-			drm_property_create_range(dev, 0, "zpos", 0, MAX_NUM_CPCB_ZORDERS);
+			drm_property_create_range(dev, 0, "zpos", 0, MAX_NUM_CPCB_ZORDERS-1);
 		if (!dev_priv->plane_prop[plane_id].zpos) {
 			err = -ENOMEM;
 			DRM_ERROR("failed to create zpos property - %d\n", err);
