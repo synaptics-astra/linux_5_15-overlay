@@ -29,6 +29,11 @@ static const ENUM_PLANE_ID syna_primary_plane_id[MAX_NUM_CPCBS] = {
 int syna_is_scaling_allowed(struct syna_drm_private *dev_priv,
 				ENUM_PLANE_ID plane_id, ENUM_CPCB_ID cpcb_id)
 {
+	//Disable scaling on primary plane when modeset is disabled
+	if ((dev_priv->modeset_enabled == false) &&
+		(plane_id == syna_primary_plane_id[cpcb_id]))
+		return 0;
+
 #ifdef USE_DOLPHIN
 	if (plane_id == PLANE_PIP &&
 		dev_priv->vpp_config_param.display_mode == VPP_VOUT_DUAL_MODE_PIP)
