@@ -17,6 +17,13 @@ static const ENUM_PLANE_ID syna_primary_plane_id[MAX_CRTC] = {
 	PLANE_GFX1,
 };
 
+int syna_is_scaling_allowed(struct syna_drm_private *dev_priv,
+				ENUM_PLANE_ID plane_id, ENUM_CPCB_ID cpcb_id)
+{
+	//Scaling not supported in asxxx
+	return 0;
+}
+
 VPP_BUILD_IN_FRAME_TYPE syna_get_buidin_frame_type(ENUM_PLANE_ID plane_id)
 {
 	return VPP_BUILD_IN_FRAME_TYPE_GFX;

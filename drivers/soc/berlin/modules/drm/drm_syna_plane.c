@@ -74,16 +74,24 @@ static int syna_plane_helper_atomic_check(struct drm_plane *plane,
 static void syna_plane_helper_atomic_update(struct drm_plane *plane,
 					  syna_drm_plane_state *state)
 {
+	struct syna_drm_private *priv = plane->dev->dev_private;
 	struct drm_plane_state *plane_state =
 		syna_get_drm_plane_state_by_new(state, plane);
 	struct drm_framebuffer *fb = plane_state->fb;
+	struct syna_crtc *syna_crtc = to_syna_crtc(plane_state->crtc);
+	struct syna_plane *syna_plane = to_syna_plane(plane);
+	int allow_scaling;
 
-	if (fb) {
+	if (!fb)
+		return;
+
+	allow_scaling = syna_is_scaling_allowed(priv,
+						syna_plane->plane_id, syna_crtc->number);
+
+	if (allow_scaling) {
 		struct drm_plane_state *plane_state_old =
 			syna_get_drm_plane_state(state, plane);
 		vpp_plane_info pinfo;
-		struct syna_plane *syna_plane = to_syna_plane(plane);
-		struct syna_crtc *syna_crtc = to_syna_crtc(plane_state->crtc);
 
 		memset(&pinfo, 0, sizeof(vpp_plane_info));
 
@@ -113,18 +121,18 @@ static void syna_plane_helper_atomic_update(struct drm_plane *plane,
 		}
 
 		MV_VPP_UpdatePlaneInfo(syna_plane->plane_id, &pinfo);
-
-		DRM_DEBUG_ATOMIC
-			("%s:%d %d %d %d %d -> %d %d %d %d  rotation=%d\n",
-			 __func__, __LINE__, plane_state->src_x,
-			 plane_state->src_y, plane_state->src_w, plane_state->src_h,
-			 plane_state->crtc_x, plane_state->crtc_y,
-			 plane_state->crtc_w, plane_state->crtc_h,
-			 plane_state->rotation);
-
-		syna_plane_set_surface(plane_state->crtc, plane, fb,
-					   plane_state->src_x, plane_state->src_y);
 	}
+
+	DRM_DEBUG_ATOMIC
+		("%s:%d %d %d %d %d -> %d %d %d %d  rotation=%d\n",
+		 __func__, __LINE__, plane_state->src_x,
+		 plane_state->src_y, plane_state->src_w, plane_state->src_h,
+		 plane_state->crtc_x, plane_state->crtc_y,
+		 plane_state->crtc_w, plane_state->crtc_h,
+		 plane_state->rotation);
+
+	syna_plane_set_surface(plane_state->crtc, plane, fb,
+				   plane_state->src_x, plane_state->src_y);
 }
 
 static int drm_atomic_helper_plane_set_property(struct drm_plane *plane,
