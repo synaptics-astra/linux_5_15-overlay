@@ -120,4 +120,6 @@ void syna_modeset_early_cleanup(struct syna_drm_private *dev_priv);
 void syna_modeset_late_cleanup(struct syna_drm_private *dev_priv);
 int syna_modeset_createEntries(struct syna_drm_private *dev_priv);
 void syna_read_config_priv(vpp_config_params *p_vpp_config_param);
+int syna_is_scaling_allowed(struct syna_drm_private *dev_priv,
+				ENUM_PLANE_ID plane_id, ENUM_CPCB_ID cpcb_id);
 #endif /* !defined(__DRM_SYNA_DRV_H__) */
