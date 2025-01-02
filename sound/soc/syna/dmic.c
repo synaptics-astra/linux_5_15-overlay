@@ -18,6 +18,10 @@
 #include "aio_priv.h"
 
 #define DMIC_CLK_TABLE_MAX       (10)
+#define DMIC_RECORD_RATES   	(SNDRV_PCM_RATE_8000_96000)
+#define DMIC_RECORD_FORMATS 	(SNDRV_PCM_FMTBIT_S24_LE \
+								| SNDRV_PCM_FMTBIT_S24_3LE \
+								| SNDRV_PCM_FMTBIT_S32_LE)
 
 static struct dmic_clk_cfg dmic_clk_table[DMIC_CLK_TABLE_MAX] = {
 	DMIC_CLK_TABLE_CONFIG
@@ -535,8 +539,8 @@ static struct snd_soc_dai_driver dmic_pdm_dai = {
 		.stream_name = "DMIC-PDM-Capture",
 		.channels_min = MIN_CHANNELS,
 		.channels_max = MAX_CHANNELS,
-		.rates = PDM_PDMI_RATES,
-		.formats = PDM_PDMI_FORMATS,
+		.rates = DMIC_RECORD_RATES,
+		.formats = DMIC_RECORD_FORMATS,
 	},
 	.ops = &dmic_pdm_dai_ops,
 };

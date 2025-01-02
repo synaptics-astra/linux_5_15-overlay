@@ -950,8 +950,8 @@ static void dmic_copy(struct snd_pcm_substream *ss)
 	size_t period_total = bc->dma_period_total;
 	const size_t pcm_buffer_size_bytes =
 		frames_to_bytes(runtime, runtime->buffer_size);
-	size_t samples_pcm_dma_ch =
-		bytes_to_samples(runtime, bc->dma_period_ch) >> 1;
+	/*size of the dmic dhub sample is 32 bits for all formats*/
+	size_t samples_pcm_dma_ch = ((bc->dma_period_ch * 8) / DHUB_FIFO_DEPTH) >> 1;
 	u64 *src = (u64 *)(bc->dma_area[0] + bc->read_offset);
 	s64 *dst = (s64 *)(runtime->dma_area + bc->runtime_offset);
 	unsigned long flags;
@@ -972,8 +972,18 @@ static void dmic_copy(struct snd_pcm_substream *ss)
 			src = (u64 *)
 				(bc->dma_area[0] + bc->read_offset + offset);
 			if (bc->channel_map & (1 << j)) {
-				memcpy((void *)dst, (void *)src, 4);
-				dst = (s64 *)((u8 *)dst + 4);
+				if (bc->sample_format == SNDRV_PCM_FORMAT_S24_3LE) {
+					char *pcm_dst = (char *)dst;
+					s32 tempdst = 0;
+					memcpy((void *)&tempdst, (void *)src, 4);
+					*pcm_dst++ = (char)( tempdst >> 8);
+					*pcm_dst++ = (char)( tempdst >> 16);
+					*pcm_dst++ = (char)( tempdst >> 24);
+					dst = (s64 *)((u8 *)dst + 3);
+				} else {
+					memcpy((void *)dst, (void *)src, 4);
+					dst = (s64 *)((u8 *)dst + 4);
+				}
 				ch_num++;
 			}
 			if (ch_num == bc->channel_num)
@@ -985,10 +995,10 @@ static void dmic_copy(struct snd_pcm_substream *ss)
 	bc->read_offset %= bc->dma_bytes_ch;
 	if (bc->interleaved && bc->dummy_data)
 		bc->runtime_offset +=
-			bc->dma_period_total * ((bc->channel_num + 1) / 2)
+			period_total * ((bc->channel_num + 1) / 2)
 			/ MAX_CHID;
 	else
-		bc->runtime_offset += bc->dma_period_total;
+		bc->runtime_offset += period_total;
 	bc->runtime_offset %= pcm_buffer_size_bytes;
 	bc->cnt -= period_total;
 	spin_unlock_irqrestore(&bc->lock, flags);
@@ -1145,11 +1155,12 @@ int berlin_capture_hw_params(struct snd_pcm_substream *ss,
 	bc->fs = params_rate(params);
 	bc->channel_num = params_channels(params);
 	snd_printd(
-		"fs:%d ch:%d, width:%d fmt:%s, buf size:%lu period size:%lu\n",
+		"fs:%d ch:%d, width:%d fmt:%s, buf size:%lu period size:%lu pcm ratio %d div %d \n",
 		bc->fs, bc->channel_num,
 		params_width(params),
 		snd_pcm_format_name(bc->sample_format),
-		pcm_buffer_size_bytes, pcm_period_size_bytes);
+		pcm_buffer_size_bytes, pcm_period_size_bytes,
+		bc->pcm_ratio, bc->pcm_ratio_div);
 
 	if ((bc->mode == I2SI_MODE) || (bc->mode == HDMII_MODE)) {
 		ch_pair_num = bc->chid_num;
@@ -1196,11 +1207,17 @@ int berlin_capture_hw_params(struct snd_pcm_substream *ss,
 		bc->dma_period_total = pcm_period_size_bytes *
 				(bc->cic[0].decimation / PCM_SAMPLE_BITS);
 	} else if (bc->mode == I2SI_MODE ||
-		bc->mode == SPDIFI_MODE ||
-		bc->mode == DMICI_MODE ||
-		bc->mode == HDMII_MODE) {
+		bc->mode == SPDIFI_MODE) {
 		bc->dma_bytes_total = pcm_buffer_size_bytes;
 		bc->dma_period_total = pcm_period_size_bytes;
+	}else if (bc->mode == DMICI_MODE) {
+		bc->dma_bytes_total = pcm_buffer_size_bytes;
+		bc->dma_period_total = pcm_period_size_bytes;
+		/* Because of the format structure, for SNDRV_PCM_FORMAT_S24_LE pcm ratios should be 1*/
+		if (bc->sample_format == SNDRV_PCM_FORMAT_S24_LE) {
+			bc->pcm_ratio = 1;
+			bc->pcm_ratio_div = 1;
+		}
 	}
 
 	if (bc->interleaved && bc->dummy_data) {
