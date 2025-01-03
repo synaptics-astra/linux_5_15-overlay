@@ -155,6 +155,11 @@ static int drm_atomic_helper_plane_set_property(struct drm_plane *plane,
 			VPP_PLANE_INFO_CFLAG_SET(pinfo.change_flag, MUTE);
 		}
 	} else if (property == plane_property->zpos) {
+#ifdef USE_DOLPHIN
+		if (syna_plane->plane_id == PLANE_PIP &&
+			priv->vpp_config_param.display_mode == VPP_VOUT_DUAL_MODE_PIP)
+			return 0;
+#endif
 		if (plane_property->zpos_state != val) {
 			plane_property->zpos_state = val;
 			pinfo.zpos = plane_property->zpos_state;
