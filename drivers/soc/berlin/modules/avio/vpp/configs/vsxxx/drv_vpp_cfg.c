@@ -55,17 +55,11 @@ static int drv_vpp_get_hdmi_5V(VPP_CTX *hVppCtx, struct device_node *np)
 static int drv_vpp_get_mipi_rst(VPP_CTX *hVppCtx, struct device_node *np)
 {
 	int ret = 0;
-	hVppCtx->gpio_mipirst = devm_fwnode_get_index_gpiod_from_child(hVppCtx->dev, "mipirst", 0,
-										&np->fwnode, GPIOD_OUT_LOW, "mipi");
+	hVppCtx->gpio_mipirst = devm_fwnode_gpiod_get_index(hVppCtx->dev,
+				&np->fwnode,
+				"mipirst", 0,
+				GPIOD_OUT_LOW, "mipi");
 
-	/* FIXME
-	 * In theory, if the mipirst gpio is not optional, we need to
-	 * return if above call fails, but the mipirst gpio is gotten
-	 * in three places(avio:drv_vpp_cfg.c, drm:panel_dsi.c and
-	 * drm:syna_vpp_config.c). So I only check the -EPROBE_DEFER for
-	 * modularization. Fix it once VPP people get a conclusion which
-	 * component will take the gpio responsibility.
-	 */
 	if (IS_ERR(hVppCtx->gpio_mipirst)) {
 		ret = PTR_ERR(hVppCtx->gpio_mipirst);
 		if (ret == -EPROBE_DEFER) {
