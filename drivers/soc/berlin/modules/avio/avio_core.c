@@ -58,6 +58,9 @@
 #define AVIO_MAX_DEVS		8
 #define AVIO_MINOR			0
 
+#define AVIO_GET_AVIO_CTX() \
+	(AVIO_CTX *)avio_sub_module_get_ctx(AVIO_MODULE_TYPE_AVIO)
+
 /***********************************************************************
  * Module Variable
  */
@@ -79,6 +82,37 @@ static int avio_device_exit(struct avio_device_t *avio_dev, unsigned int user)
 
 	return S_OK;
 }
+
+int avio_module_mipirst_get_gpio_handle(struct device *dev,
+			struct fwnode_handle *child, enum gpiod_flags flags)
+{
+	int ret = S_OK;
+	AVIO_CTX *hAvioCtx = AVIO_GET_AVIO_CTX();
+
+	hAvioCtx->mipirst = devm_fwnode_gpiod_get_index(dev,
+							"mipirst", 0, child, flags, "mipi");
+	if (IS_ERR(hAvioCtx->mipirst)) {
+		ret = PTR_ERR(hAvioCtx->mipirst);
+		if (ret != -EPROBE_DEFER) {
+			pr_err("MIPI Rst GPIO not found \n");
+			hAvioCtx->mipirst = NULL;
+		}
+	}
+
+	return ret;
+}
+EXPORT_SYMBOL(avio_module_mipirst_get_gpio_handle);
+
+int avio_module_mipirst_set_gpio_val(int val)
+{
+	AVIO_CTX *hAvioCtx = AVIO_GET_AVIO_CTX();
+
+	if (hAvioCtx->mipirst)
+		gpiod_set_value_cansleep(hAvioCtx->mipirst, val);
+
+	return S_OK;
+}
+EXPORT_SYMBOL(avio_module_mipirst_set_gpio_val);
 
 /**********************************************************************
  * Module API

@@ -139,7 +139,7 @@ static VPP_CLOCK *avio_devices_get_clk(VPP_CTX *hVppCtx, VPP_CLK_ID clk_id)
 static void avio_devices_vpp_release_gpio(VPP_CTX *hVppCtx)
 {
 	/* Set the device to Reset state */
-	gpiod_set_value_cansleep(hVppCtx->gpio_mipirst, 1);
+	avio_module_mipirst_set_gpio_val(1);
 }
 
 static void avio_devices_vpp_process_msg(VPP_CTX *hVppCtx, MV_CC_MSG_t *pMsg)
@@ -449,7 +449,7 @@ static int drv_vpp_open(void *h_vpp_ctx)
 	hVppCtx->display_mode = VPP_VOUT_SINGLE_MODE_PRI;
 
 	/* Clear the Reset line to make the device to normal functional state */
-	gpiod_set_value_cansleep(hVppCtx->gpio_mipirst, 0);
+	avio_module_mipirst_set_gpio_val(0);
 
 	return 0;
 }
@@ -1012,7 +1012,7 @@ static int drv_vpp_suspend(void *h_vpp_ctx)
 	VPP_CTX *hVppCtx = (VPP_CTX *)h_vpp_ctx;
 
 	/* During Suspend set the mipi reset line */
-	gpiod_set_value_cansleep(hVppCtx->gpio_mipirst, 1);
+	avio_module_mipirst_set_gpio_val(1);
 
 	ret = wrap_MV_VPPOBJ_Suspend(1);
 	if (ret != MV_VPP_OK) {
@@ -1040,10 +1040,9 @@ static int drv_vpp_suspend(void *h_vpp_ctx)
 static int drv_vpp_resume(void *hVppCtx)
 {
 	int ret;
-	VPP_CTX *h_vpp_ctx = (VPP_CTX *)hVppCtx;
 
 	/* During Resume clear the mipi reset line */
-	gpiod_set_value_cansleep(h_vpp_ctx->gpio_mipirst, 0);
+	avio_module_mipirst_set_gpio_val(0);
 
 	ret = wrap_MV_VPPOBJ_Suspend(0);
 	if (ret != MV_VPP_OK) {
@@ -1092,7 +1091,5 @@ int avio_module_drv_vpp_probe(struct platform_device *dev)
 
 void drv_mipi_reset(void *h_vpp_ctx, int enable)
 {
-	VPP_CTX *hVppCtx = (VPP_CTX *)h_vpp_ctx;
-
-	gpiod_set_value_cansleep(hVppCtx->gpio_mipirst, enable);
+	avio_module_mipirst_set_gpio_val(enable);
 }

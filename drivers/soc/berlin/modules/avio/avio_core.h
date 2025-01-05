@@ -10,6 +10,7 @@
 #include "avio_type.h"
 #include "avio_ioctl.h"
 #include "avio_memmap.h"
+#include "avio_common.h"
 
 typedef struct _AVIO_CTX_ {
 	struct resource *pAvioRes;
@@ -17,6 +18,7 @@ typedef struct _AVIO_CTX_ {
 	UINT32 avio_size;
 	void *avio_virt_base;
 	UINT32 regmap_handle;
+	struct gpio_desc *mipirst;
 
 	unsigned char isTeeEnabled;
 

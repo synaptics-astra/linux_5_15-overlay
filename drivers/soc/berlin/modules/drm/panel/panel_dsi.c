@@ -22,6 +22,7 @@
 
 #include "panel/panel.h"
 #include "bridge/syna_bridge.h"
+#include "avio_common.h"
 
 typedef struct panel_timing_info_t {
 	unsigned int hact;
@@ -42,7 +43,6 @@ typedef struct panel_desc_t {
 	int	byteclock;
 	int	cmdsize;
 	unsigned char	*cmd;
-	struct gpio_desc	*mipirst;
 	struct gpio_desc	*mipibl;
 	struct regulator	*supply;
 } SYNA_PANEL_DESC;
@@ -105,7 +105,7 @@ static int syna_panel_dsi_prepare(struct drm_panel *panel)
 	}
 
 	/* Release MIPI from Reset */
-	gpiod_set_value_cansleep(synaPanelInfo.mipirst, 0);
+	avio_module_mipirst_set_gpio_val(0);
 	syna_dsi_panel_send_cmd(synaPanelInfo.cmdsize, synaPanelInfo.cmd);
 	syna_bridge_modeset(&synaPanelTimings);
 
@@ -117,7 +117,7 @@ static int syna_panel_dsi_unprepare(struct drm_panel *panel)
 	int err;
 
 	/* Reset the MIPI */
-	gpiod_set_value_cansleep(synaPanelInfo.mipirst, 1);
+	avio_module_mipirst_set_gpio_val(1);
 
 	if (synaPanelInfo.supply) {
 		if (regulator_is_enabled(synaPanelInfo.supply)) {
@@ -251,19 +251,11 @@ int syna_panel_dsi_init(struct platform_device *pdev)
 		}
 	}
 
-	synaPanelInfo.mipirst = devm_fwnode_gpiod_get_index(&pdev->dev,
-				of_fwnode_handle(mipi_dev->of_node),
-				"mipirst", 0,
-				GPIOD_OUT_LOW, "mipi");
-
-	if (IS_ERR(synaPanelInfo.mipirst)) {
-		if (PTR_ERR(synaPanelInfo.mipirst) == -EPROBE_DEFER) {
-			return -EPROBE_DEFER;
-		} else {
-			pr_err("MIPI Rst GPIO not found \n");
-			synaPanelInfo.mipirst = NULL;
-		}
-	}
+	err = avio_module_mipirst_get_gpio_handle(&pdev->dev,
+							of_fwnode_handle(mipi_dev->of_node),
+							GPIOD_OUT_HIGH);
+	if (err == -EPROBE_DEFER)
+		return err;
 
 	synaPanelInfo.mipibl = devm_fwnode_gpiod_get_index(&pdev->dev,
 				of_fwnode_handle(mipi_dev->of_node),
@@ -279,7 +271,7 @@ int syna_panel_dsi_init(struct platform_device *pdev)
 
 	of_node_put(mipi_dev->of_node);
 
-	gpiod_set_value_cansleep(synaPanelInfo.mipirst, 0);
+	avio_module_mipirst_set_gpio_val(0);
 	gpiod_set_value_cansleep(synaPanelInfo.mipibl, 1);
 
 	drm_panel_init(dsi_panel, mipi_dev, &syna_panel_dsi_funcs,

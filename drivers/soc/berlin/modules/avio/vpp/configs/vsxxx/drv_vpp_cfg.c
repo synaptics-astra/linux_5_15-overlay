@@ -4,6 +4,7 @@
 #include "drv_vpp_cfg.h"
 #include "avioDhub.h"
 #include "drv_hdmitx.h"
+#include "avio_common.h"
 
 #define MAX_VPP_CLOCKS 12
 static VPP_CLOCK vpp_clocks[MAX_VPP_CLOCKS] = {
@@ -52,28 +53,6 @@ static int drv_vpp_get_hdmi_5V(VPP_CTX *hVppCtx, struct device_node *np)
 	return ret;
 }
 
-static int drv_vpp_get_mipi_rst(VPP_CTX *hVppCtx, struct device_node *np)
-{
-	int ret = 0;
-	hVppCtx->gpio_mipirst = devm_fwnode_gpiod_get_index(hVppCtx->dev,
-				&np->fwnode,
-				"mipirst", 0,
-				GPIOD_OUT_LOW, "mipi");
-
-	if (IS_ERR(hVppCtx->gpio_mipirst)) {
-		ret = PTR_ERR(hVppCtx->gpio_mipirst);
-		if (ret == -EPROBE_DEFER) {
-			return ret;
-		} else {
-			avio_trace("%s:%d Gpio desc Fail ERR[%d]\n", __func__, __LINE__, ret);
-			hVppCtx->gpio_mipirst = NULL;
-			ret = 0;
-		}
-	}
-
-	return ret;
-}
-
 int drv_vpp_read_vpp_cfg(VPP_CTX *hVppCtx, void *dev)
 {
 	struct device_node *np, *iter;
@@ -103,7 +82,8 @@ int drv_vpp_read_vpp_cfg(VPP_CTX *hVppCtx, void *dev)
 			return ret;
 
 		/* Configure Mipi*/
-		ret = drv_vpp_get_mipi_rst(hVppCtx, np);
+		ret = avio_module_mipirst_get_gpio_handle(hVppCtx->dev,
+								&np->fwnode, GPIOD_OUT_LOW);
 		if (ret < 0)
 			return ret;
 	}
