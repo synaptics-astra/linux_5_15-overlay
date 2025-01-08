@@ -90,7 +90,7 @@ int avio_module_mipirst_get_gpio_handle(struct device *dev,
 	AVIO_CTX *hAvioCtx = AVIO_GET_AVIO_CTX();
 
 	hAvioCtx->mipirst = devm_fwnode_gpiod_get_index(dev,
-							"mipirst", 0, child, flags, "mipi");
+							child, "mipirst", 0, flags, "mipi");
 	if (IS_ERR(hAvioCtx->mipirst)) {
 		ret = PTR_ERR(hAvioCtx->mipirst);
 		if (ret != -EPROBE_DEFER) {
