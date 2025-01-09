@@ -321,11 +321,11 @@ static int vvcam_isp_parse_params(struct vvcam_isp_dev *isp_dev,
     else
         gpiod_set_value_cansleep(reset_gpio, 1);
 
-        enable_gpio = devm_gpiod_get_optional(&pdev->dev, "enable", GPIOD_OUT_LOW);
-        if (IS_ERR(enable_gpio))
-            dev_err(&pdev->dev, "failed to fetch enable pin of sensor device..!\n");
-        else
-            gpiod_set_value_cansleep(enable_gpio, 1);
+    enable_gpio = devm_gpiod_get_optional(&pdev->dev, "enable", GPIOD_OUT_LOW);
+    if (IS_ERR(enable_gpio))
+        dev_err(&pdev->dev, "failed to fetch enable pin of sensor device..!\n");
+    else
+        gpiod_set_value_cansleep(enable_gpio, 1);
 #else
     isp_dev->mi_irq = platform_get_irq(pdev, 1);
     if (isp_dev->mi_irq < 0) {
