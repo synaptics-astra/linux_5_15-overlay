@@ -96,6 +96,7 @@ int avio_module_mipirst_get_gpio_handle(struct device *dev,
 		if (ret != -EPROBE_DEFER) {
 			pr_err("MIPI Rst GPIO not found \n");
 			hAvioCtx->mipirst = NULL;
+			ret = 0;
 		}
 	}
 
