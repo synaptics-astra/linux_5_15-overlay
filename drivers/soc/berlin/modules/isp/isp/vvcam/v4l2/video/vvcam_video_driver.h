@@ -87,6 +87,13 @@
 #define VVCAM_VIDEO_MIN_WIDTH 32
 #define VVCAM_VIDEO_MIN_HEIGHT 16
 
+#ifdef DOLPHIN
+typedef enum _ISP_MCM_MODE {
+    ISP_MCM_INLINED_MODE,
+    ISP_MCM_NON_INLINED_MODE,
+}ISP_MCM_MODE;
+#endif
+
 struct vvcam_video_params {
     bool m2m;
 };
@@ -127,6 +134,8 @@ struct vvcam_media_dev {
     struct vvcam_video_dev *video_devs[VVCAM_VIDEO_PORT_MAX];
 #ifdef DOLPHIN
     struct device               *alloc_dev[MAX_MEMORY_DEVICE];
+    uint8_t active_device_cnt;
+    uint8_t mcm_mode;
 #endif
 #ifdef VVCAM_SUBDEV_PLATFORM_REGISTER
     struct vvcam_v4l2_link *pipeline_link;

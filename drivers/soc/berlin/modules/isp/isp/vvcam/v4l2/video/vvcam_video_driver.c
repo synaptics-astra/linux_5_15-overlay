@@ -79,6 +79,7 @@
 #endif
 #ifdef DOLPHIN
 #include "isp_dma_heap.h"
+#include "vvcam_v4l2_common.h"
 #endif
 
 #ifdef VVCAM_SUBDEV_PLATFORM_REGISTER
@@ -223,6 +224,7 @@ static int vvcam_video_notifier_bound(struct v4l2_async_notifier *notifier,
             sink->name, sink_pad);
             break;
         }
+        ++vvcam_mdev->active_device_cnt;
 
     }
     fwnode_handle_put(ep);
@@ -249,7 +251,35 @@ static int vvcam_video_notifier_complete(struct v4l2_async_notifier *notifier)
 {
     struct vvcam_media_dev *vvcam_mdev = container_of(notifier,
                             struct vvcam_media_dev, notifier);
+#ifdef DOLPHIN
+    struct v4l2_subdev *subdev;
+    struct media_pad *pad;
+    struct vvcam_video_dev *vvcam_vdev;
+    struct vvcam_mcm_mode mcm;
 
+    vvcam_vdev = vvcam_mdev->video_devs[0];
+    if (vvcam_vdev == NULL)
+        return -EINVAL;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0)
+    pad = media_pad_remote_pad_first(&vvcam_vdev->pad);
+#else
+    pad = media_entity_remote_pad(&vvcam_vdev->pad);
+#endif
+    if (!pad || !is_media_entity_v4l2_subdev(pad->entity))
+        return  -EINVAL;;
+
+    subdev = media_entity_to_v4l2_subdev(pad->entity);
+
+    if (!subdev)
+        return -EINVAL;
+
+    if (vvcam_mdev-> active_device_cnt > VVCAM_VIDEO_PORT_PAD_NR)
+        vvcam_mdev->mcm_mode = ISP_MCM_NON_INLINED_MODE;
+
+    mcm.mcm_mode = vvcam_mdev->mcm_mode;
+    v4l2_subdev_call(subdev, core, ioctl, VVCAM_PAD_SET_MCM_MODE, &mcm);
+#endif
     return v4l2_device_register_subdev_nodes(&vvcam_mdev->v4l2_dev);
 }
 
@@ -619,6 +649,10 @@ static int vvcam_video_probe(struct platform_device *pdev)
 
     mdev = &vvcam_mdev->mdev;
     mdev->dev = dev;
+#ifdef DOLPHIN
+    vvcam_mdev->active_device_cnt = 0;
+    vvcam_mdev->mcm_mode = ISP_MCM_INLINED_MODE;
+#endif
     mdev->ops = &vvcam_video_media_ops;
     strscpy(mdev->model, "verisilicon_media", sizeof(mdev->model));
     media_device_init(mdev);

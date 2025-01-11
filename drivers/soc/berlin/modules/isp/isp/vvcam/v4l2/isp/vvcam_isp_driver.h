@@ -162,7 +162,9 @@ struct vvcam_isp_dev {
 
 #ifdef DOLPHIN
     uint8_t mmu_enabled;
+    uint8_t mcm_mode;
     uint8_t bcm_conf_ref_count;
+    uint8_t mcm_ref_count;
     enum vvcam_isp_mtr_state_e mtr_state;
     struct device *alloc_dev[MAX_MEMORY_DEVICE];
     struct isp_dma_buf *dnr3_buf;

@@ -215,7 +215,7 @@ static void push_bufs(struct vvcam_isp_dev *isp_dev, int pad)
                         ISPSS_MTR_ConfigureMtr(&cur_pad->v4l2_format, pos->planes[0].dma_addr,
                                     pos->planes[1].dma_addr, vvcam_isp_get_mtr_path(pad), pBcmBuf);
                         // Currently for dual camera we do direct write, (not interrupt driven)
-                        if (isp_bcm_commit(pBcmBuf, 1) == 0) {
+                        if (isp_bcm_commit(pBcmBuf, 0) == 0) {
                             pos->is_pushed_queue = 1;
                             break;
                         }
@@ -270,6 +270,22 @@ static int vvcam_isp_pad_buf_queue(struct v4l2_subdev *sd, void *arg)
     return ret;
 }
 
+#ifdef DOLPHIN
+static void vvcam_enable_mtr_clock(void)
+{
+    pr_notice("%s: enter\n", __func__);
+    ISPSS_CA_ClockGateSharedResources(ISPSS_CLK_STATE_ENABLE);
+    ISPSS_MTR_QOS_Config(QOS_ENABLE);
+}
+
+static void vvcam_disable_mtr_clock(void)
+{
+    pr_notice("%s: enter\n", __func__);
+    ISPSS_MTR_QOS_Config(QOS_DISABLE);
+    ISPSS_CA_ClockGateSharedResources(ISPSS_CLK_STATE_DISABLE);
+}
+#endif
+
 static int vvcam_isp_pad_s_stream(struct v4l2_subdev *sd, void *arg)
 {
     struct vvcam_pad_stream_status *pad_stream = (struct vvcam_pad_stream_status *)arg;
@@ -280,64 +296,83 @@ static int vvcam_isp_pad_s_stream(struct v4l2_subdev *sd, void *arg)
     struct device *dev =  isp_dev->dev;
     uint32_t path = -1;
 
-    isp_dev->pad_data[pad_stream->pad].stream = pad_stream->param.status;
+   isp_dev->pad_data[pad_stream->pad].stream = pad_stream->param.status;
     if (pad_stream->param.status == 0) {
-        // No need of calling MTR exit
-        if (pad_stream->param.iommu_ctx.iommu_enabled) {
-            path_mux = 1 << (pad_stream->pad -1);
-            isp_dev->mmu_enabled  = isp_dev->mmu_enabled & ~(path_mux);
-
-            isp_dev->bcm_conf_ref_count--;
-            if (isp_dev->bcm_conf_ref_count >= U8_MAX) {
-                dev_err(dev, "bcm_conf_ref_count variable overflow\n");
-                return -EINVAL;
+        if (isp_dev->mcm_mode == 1) {
+            //MCM mode enable lonly BCM clock disable is needed whiel stopping
+            //In MCM BCM direct write happens so no need to update BCM Mux
+            --isp_dev->mcm_ref_count;
+            if (isp_dev->mcm_ref_count == 0) {
+                pr_notice("%s: mcm_ref_count = %d. Call disable_mtr_clock\n",
+                    __func__, isp_dev->mcm_ref_count);
+                vvcam_disable_mtr_clock();
             }
-            if (isp_dev->bcm_conf_ref_count == 0) {
-                isp_bcm_deconfigure();
-                ISPSS_MTR_QOS_Config(QOS_DISABLE);
-                ISPSS_CA_ClockGateSharedResources(ISPSS_CLK_STATE_DISABLE);
-                isp_dev->mtr_state = ISP_MTR_IDLE_STATE;
-            } else {
-                path = vvcam_isp_get_mtr_path(pad_stream->pad);
-                if (path != ISPSS_MTR_PATH_INVALID)
-                    isp_bcm_update_interrupt_mux(path, pad_stream->param.status);
-                else {
-                    dev_err(dev, "Invalid mtr path\n");
+        } else {
+              //In non MCM mode, whle stopping BCM clock to be disabled
+              //Deconfigure the BCM interrupt mux or update if ref count is not zero
+            if (pad_stream->param.iommu_ctx.iommu_enabled) {
+                path_mux = 1 << (pad_stream->pad -1);
+                isp_dev->mmu_enabled  = isp_dev->mmu_enabled & ~(path_mux);
+
+                isp_dev->bcm_conf_ref_count--;
+                if (isp_dev->bcm_conf_ref_count >= U8_MAX) {
+                    dev_err(dev, "bcm_conf_ref_count variable overflow\n");
                     return -EINVAL;
+                }
+                if (isp_dev->bcm_conf_ref_count == 0) {
+                    isp_bcm_deconfigure();
+                    vvcam_disable_mtr_clock();
+                    isp_dev->mtr_state = ISP_MTR_IDLE_STATE;
+                } else {
+                    path = vvcam_isp_get_mtr_path(pad_stream->pad);
+                    if (path != ISPSS_MTR_PATH_INVALID)
+                        isp_bcm_update_interrupt_mux(path, pad_stream->param.status);
+                    else {
+                        dev_err(dev, "Invalid mtr path\n");
+                        return -EINVAL;
+                    }
                 }
             }
         }
         // List has to be initialized for all the paths
         INIT_LIST_HEAD(&isp_dev->pad_data[pad_stream->pad].queue);
     } else {
-        if (pad_stream->param.iommu_ctx.iommu_enabled) {
-            path_mux = 1 << (pad_stream->pad -1);
-            isp_dev->mmu_enabled  = isp_dev->mmu_enabled | (path_mux);
+        if (isp_dev->mcm_mode == 1) {
+            //IN MCM mode, BCM clock needs to be enabled for first call
+             // No update for BCM mux, as BCM direct write will be applied in MCM mode
+            if (isp_dev->mcm_ref_count == 0)
+                vvcam_enable_mtr_clock();
+            isp_dev->mcm_ref_count++;
+        } else {
+            if (pad_stream->param.iommu_ctx.iommu_enabled) {
+                //Non MCM mode, BCM clock enable and BCM interrupt Mux enable
+                path_mux = 1 << (pad_stream->pad -1);
+                isp_dev->mmu_enabled  = isp_dev->mmu_enabled | (path_mux);
 
-            if (isp_dev->bcm_conf_ref_count == 0) {
-                ISPSS_CA_ClockGateSharedResources(ISPSS_CLK_STATE_ENABLE);
-                ISPSS_MTR_QOS_Config(QOS_ENABLE);
-                path = vvcam_isp_get_mtr_path(pad_stream->pad);
-                if (path != ISPSS_MTR_PATH_INVALID)
-                    isp_bcm_configure(path);
-                else {
-                    dev_err(dev, "Invalid mtr path, cannot configure\n");
-                    return -EINVAL;
-                }
+                if (isp_dev->bcm_conf_ref_count == 0) {
+                    vvcam_enable_mtr_clock();
+                    path = vvcam_isp_get_mtr_path(pad_stream->pad);
+                    if (path != ISPSS_MTR_PATH_INVALID)
+                        isp_bcm_configure(path);
+                    else {
+                        dev_err(dev, "Invalid mtr path, cannot configure\n");
+                        return -EINVAL;
+                    }
                 isp_dev->mtr_state = ISP_MTR_RUNNING_STATE;
-            }  else {
-                path = vvcam_isp_get_mtr_path(pad_stream->pad);
-                if (path != ISPSS_MTR_PATH_INVALID)
-                    isp_bcm_update_interrupt_mux(path, pad_stream->param.status);
-                else {
-                    dev_err(dev, "Invalid mtr path! \n");
+                }  else {
+                    path = vvcam_isp_get_mtr_path(pad_stream->pad);
+                    if (path != ISPSS_MTR_PATH_INVALID)
+                        isp_bcm_update_interrupt_mux(path, pad_stream->param.status);
+                    else {
+                        dev_err(dev, "Invalid mtr path! \n");
+                        return -EINVAL;
+                    }
+                }
+                isp_dev->bcm_conf_ref_count++;
+                if (isp_dev->bcm_conf_ref_count >= U8_MAX) {
+                    dev_err(dev, "bcm_conf_ref_count variable overflow\n");
                     return -EINVAL;
                 }
-            }
-            isp_dev->bcm_conf_ref_count++;
-            if (isp_dev->bcm_conf_ref_count >= U8_MAX) {
-                dev_err(dev, "bcm_conf_ref_count variable overflow\n");
-                return -EINVAL;
             }
         }
     }
@@ -555,6 +590,18 @@ static int vvcam_isp_set_format(struct v4l2_subdev *sd, void *arg)
     f = &cur_pad->v4l2_format;
     return ret;
 }
+static int vvcam_isp_set_mcm_mode(struct v4l2_subdev *sd, void *arg)
+{
+    int ret = 0;
+    struct vvcam_isp_dev *isp_dev = v4l2_get_subdevdata(sd);
+    struct vvcam_mcm_mode *mcm = (struct vvcam_mcm_mode *) arg;
+
+    mutex_lock(&isp_dev->ctrl_lock);
+    isp_dev->mcm_mode = mcm->mcm_mode;
+    pr_info("%s: The MCM mode is %d\n", __func__, isp_dev->mcm_mode);
+    mutex_unlock(&isp_dev->ctrl_lock);
+    return ret;
+}
 #endif
 
 static long vvcam_isp_priv_ioctl(struct v4l2_subdev *sd,
@@ -577,6 +624,9 @@ static long vvcam_isp_priv_ioctl(struct v4l2_subdev *sd,
 #ifdef DOLPHIN
         case VVCAM_PAD_SET_FORMAT:
             ret = vvcam_isp_set_format(sd, arg);
+            break;
+        case VVCAM_PAD_SET_MCM_MODE:
+            ret = vvcam_isp_set_mcm_mode(sd, arg);
             break;
 #endif
         case VVCAM_ISP_IOC_BUFDONE:
@@ -1115,6 +1165,7 @@ static int vvcam_isp_probe(struct platform_device *pdev)
 #ifdef DOLPHIN
     isp_dev->mmu_enabled = 0;
     isp_dev->bcm_conf_ref_count = 0;
+    isp_dev->mcm_mode = 0;//ISP_MCM_INLINED_MODE;
     isp_bcm_open();
     /* Create alloc device for creating DMA memory */
     ret = isp_dma_heap_dev_alloc((isp_dev->alloc_dev));

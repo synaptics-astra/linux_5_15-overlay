@@ -88,6 +88,7 @@ struct vvcam_pad_set_format {
     uint32_t pad;
     struct v4l2_format v4l2_format;
 };
+
 #endif
 
 struct vvcam_pad_reqbufs {
@@ -134,6 +135,12 @@ struct vvcam_pad_querymenu {
     struct v4l2_querymenu *querymenu;
 };
 
+#ifdef DOLPHIN
+struct vvcam_mcm_mode {
+   uint8_t mcm_mode;
+};
+#endif
+
 #define VVCAM_PAD_REQUBUFS       _IOWR('V',  BASE_VIDIOC_PRIVATE + 0, struct vvcam_pad_reqbufs)
 #define VVCAM_PAD_BUF_DONE       _IOWR('V',  BASE_VIDIOC_PRIVATE + 1, struct vvcam_pad_buf)
 #define VVCAM_PAD_BUF_QUEUE      _IOWR('V',  BASE_VIDIOC_PRIVATE + 2, struct vvcam_pad_buf)
@@ -149,6 +156,7 @@ struct vvcam_pad_querymenu {
 #define VVCAM_PAD_QUERYMENU      _IOWR('V',  BASE_VIDIOC_PRIVATE + 11, struct vvcam_pad_querymenu)
 #ifdef DOLPHIN
 #define VVCAM_PAD_SET_FORMAT     _IOWR('V',  BASE_VIDIOC_PRIVATE + 12, struct vvcam_pad_set_format)
+#define VVCAM_PAD_SET_MCM_MODE   _IOWR('V',  BASE_VIDIOC_PRIVATE + 13, struct vvcam_mcm_mode)
 #endif
 
 #endif
