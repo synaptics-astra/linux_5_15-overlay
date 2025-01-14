@@ -542,6 +542,14 @@ static int vvcam_videoc_enum_fmt_vid_cap(struct file *file, void *priv,
     };
     int ret = -EINVAL;
 
+#ifdef DOLPHIN
+    //Disable IOMMU for MCM mode as well
+    if (vvcam_mdev->mcm_mode == ISP_MCM_MODE_ENABLED) {
+        vvcam_vdev->mmu_enabled = 0;
+        pr_debug("%s: mmu is disabled  mcm mode %d\n",
+                __func__, vvcam_mdev->mcm_mode);
+    }
+#endif
     ret = vvcam_video_try_create_pipeline(vvcam_vdev);
     if (ret) {
         return ret;
@@ -562,13 +570,6 @@ static int vvcam_videoc_enum_fmt_vid_cap(struct file *file, void *priv,
             return ret;
 
 #ifdef DOLPHIN
-        //since RGB IOMMU feature is not ready disabling IOMMU for RGB
-        //Disable IOMMU for MCM mode as well
-        if (vvcam_mdev->mcm_mode == ISP_MCM_NON_INLINED_MODE) {
-            vvcam_vdev->mmu_enabled = 0;
-            pr_info("%s: mmu is disabled  mcm mode %d\n",
-                    __func__, vvcam_mdev->mcm_mode);
-        }
         ret = vvcam_video_mbus_to_fourcc(mbus_code.code, &f->pixelformat,
                 vvcam_vdev->mmu_enabled);
 #else
@@ -648,7 +649,6 @@ static int vvcam_videoc_s_fmt_vid_cap(struct file *file, void *priv,
     struct v4l2_subdev_format sd_fmt;
 #ifdef DOLPHIN
     struct vvcam_pad_set_format v4l2_format_pad;
-    struct vvcam_media_dev *vvcam_mdev = vvcam_vdev->vvcam_mdev;
 #endif
     struct v4l2_subdev_pad_config pad_cfg;
     struct v4l2_subdev_state sd_state = {
@@ -662,11 +662,10 @@ static int vvcam_videoc_s_fmt_vid_cap(struct file *file, void *priv,
     //since RGB IOMMU feature is not ready disabling IOMMU for RGB
     //Disable IOMMU for MCM mode as well
     if ((f->fmt.pix_mp.pixelformat == V4L2_PIX_FMT_BGR24) ||
-            (f->fmt.pix_mp.pixelformat == V4L2_PIX_FMT_RGB24) ||
-        (vvcam_mdev->mcm_mode == ISP_MCM_NON_INLINED_MODE)) {
+            (f->fmt.pix_mp.pixelformat == V4L2_PIX_FMT_RGB24)) {
             vvcam_vdev->mmu_enabled = 0;
-            pr_info("%s: mmu is disabled for format %s mcm mode %d\n",
-                    __func__, (char *)&f->fmt.pix_mp.pixelformat, vvcam_mdev->mcm_mode);
+            pr_info("%s: mmu is disabled for format %s \n",
+                    __func__, (char *)&f->fmt.pix_mp.pixelformat);
     }
 #endif
     ret = vvcam_videoc_try_fmt_vid_cap(file, priv, f);
@@ -1176,16 +1175,6 @@ static int vvcam_video_release(struct file *file)
             vvcam_video_destroy_pipeline(vvcam_vdev);
         }
     }
-#ifdef DOLPHIN
-    vvcam_vdev->is_first_buffer = 0;
-    //Reseting the iommu value for next call to keep it enabled
-    if ((vvcam_vdev->port_num == VVCAM_VIDEO_PORT_PAD_SP1) ||
-            (vvcam_vdev->port_num == VVCAM_VIDEO_PORT_PAD_RAW)) {
-        vvcam_vdev->mmu_enabled = 0;
-    } else {
-        vvcam_vdev->mmu_enabled = vvcam_video_iommu_ctrl.def;
-    }
-#endif
 
     return ret;
 }
@@ -1367,10 +1356,11 @@ static int vvcam_video_vb2_start_streaming(struct vb2_queue *queue,
         memset(&stream_status.param.iommu_ctx, 0, sizeof(struct isp_iommu_context));
         stream_status.param.iommu_ctx.iommu_enabled = vvcam_vdev->mmu_enabled;
         stream_status.param.status = 1;
+        dev_info(vvcam_vdev->vvcam_mdev->dev, "%s: mmu %d\n",
+                __func__, vvcam_vdev->mmu_enabled);
 #else
         stream_status.status = 1;
 #endif
-        printk("%s: is called mmu %d\n", __func__, vvcam_vdev->mmu_enabled);
         stream_status.pad = pad->index;
         ret = v4l2_subdev_call(subdev, core, ioctl, VVCAM_PAD_S_STREAM, &stream_status);
     }
@@ -1409,8 +1399,19 @@ static void vvcam_video_vb2_stop_streaming(struct vb2_queue *queue)
             vb2_buffer_done(queue->bufs[i], VB2_BUF_STATE_ERROR);
     }
 #ifdef DOLPHIN
-    if (vvcam_vdev->mmu_enabled)
+    if (vvcam_vdev->mmu_enabled) {
         ISPSS_MTR_Exit(vvcam_isp_get_mtr_path(stream_status.pad));
+    }
+
+    vvcam_vdev->is_first_buffer = 0;
+    //Reseting the iommu value for next call to keep it enabled
+    if ((vvcam_vdev->port_num == VVCAM_VIDEO_PORT_PAD_SP1) ||
+            (vvcam_vdev->port_num == VVCAM_VIDEO_PORT_PAD_RAW) ||
+            (vvcam_vdev->vvcam_mdev->mcm_mode == ISP_MCM_MODE_ENABLED)){
+        vvcam_vdev->mmu_enabled = 0;
+    } else {
+        vvcam_vdev->mmu_enabled = vvcam_video_iommu_ctrl.def;
+    }
 
 #endif
 

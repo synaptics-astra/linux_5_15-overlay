@@ -275,7 +275,7 @@ static int vvcam_video_notifier_complete(struct v4l2_async_notifier *notifier)
         return -EINVAL;
 
     if (vvcam_mdev-> active_device_cnt > VVCAM_VIDEO_PORT_PAD_NR)
-        vvcam_mdev->mcm_mode = ISP_MCM_NON_INLINED_MODE;
+        vvcam_mdev->mcm_mode = ISP_MCM_MODE_ENABLED;
 
     mcm.mcm_mode = vvcam_mdev->mcm_mode;
     v4l2_subdev_call(subdev, core, ioctl, VVCAM_PAD_SET_MCM_MODE, &mcm);
@@ -651,7 +651,7 @@ static int vvcam_video_probe(struct platform_device *pdev)
     mdev->dev = dev;
 #ifdef DOLPHIN
     vvcam_mdev->active_device_cnt = 0;
-    vvcam_mdev->mcm_mode = ISP_MCM_INLINED_MODE;
+    vvcam_mdev->mcm_mode = ISP_MCM_MODE_DISABLED;
 #endif
     mdev->ops = &vvcam_video_media_ops;
     strscpy(mdev->model, "verisilicon_media", sizeof(mdev->model));

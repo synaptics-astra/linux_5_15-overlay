@@ -137,8 +137,14 @@ struct vvcam_pad_querymenu {
 
 #ifdef DOLPHIN
 struct vvcam_mcm_mode {
-   uint8_t mcm_mode;
+   uint32_t mcm_mode;
 };
+
+typedef enum _ISP_MCM_MODE {
+    ISP_MCM_MODE_DISABLED,
+    ISP_MCM_MODE_ENABLED,
+}ISP_MCM_MODE;
+
 #endif
 
 #define VVCAM_PAD_REQUBUFS       _IOWR('V',  BASE_VIDIOC_PRIVATE + 0, struct vvcam_pad_reqbufs)

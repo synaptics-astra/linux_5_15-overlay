@@ -102,6 +102,7 @@ struct vvcam_isp_pad_data {
     struct v4l2_mbus_framefmt format;
 #ifdef DOLPHIN
     struct v4l2_format v4l2_format;
+    uint32_t mmu_enabled;
 #endif
     struct v4l2_fract frmival_min;
     struct v4l2_fract frmival_max;
@@ -161,8 +162,7 @@ struct vvcam_isp_dev {
     struct vvcam_isp_sensor_info sensor_info[VVCAM_ISP_PORT_NR];
 
 #ifdef DOLPHIN
-    uint8_t mmu_enabled;
-    uint8_t mcm_mode;
+    uint32_t mcm_mode;
     uint8_t bcm_conf_ref_count;
     uint8_t mcm_ref_count;
     enum vvcam_isp_mtr_state_e mtr_state;
