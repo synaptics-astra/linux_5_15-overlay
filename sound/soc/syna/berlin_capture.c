@@ -1207,7 +1207,8 @@ int berlin_capture_hw_params(struct snd_pcm_substream *ss,
 		bc->dma_period_total = pcm_period_size_bytes *
 				(bc->cic[0].decimation / PCM_SAMPLE_BITS);
 	} else if (bc->mode == I2SI_MODE ||
-		bc->mode == SPDIFI_MODE) {
+		bc->mode == SPDIFI_MODE ||
+		bc->mode == HDMII_MODE) {
 		bc->dma_bytes_total = pcm_buffer_size_bytes;
 		bc->dma_period_total = pcm_period_size_bytes;
 	}else if (bc->mode == DMICI_MODE) {
