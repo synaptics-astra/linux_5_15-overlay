@@ -285,6 +285,12 @@ static int buffer_node_create(struct shm_client *client,
 		goto free1;
 	}
 
+	/* when dma_buf_map_attachment, we ignore cache operations
+	 * since we will do cache clean by ioctl cmd do_sync
+	 * let user to control cache operations
+	 */
+	bn->attach->dma_map_attrs |= DMA_ATTR_SKIP_CPU_SYNC;
+
 	/* for SHM_REG, we don't need to map the buffer here. Since it's uauslly called dynamically
 	 * And dma_buf_map_attachment will hurt performance, so we skip it here.
 	 * When get_pa or cached_sync, then we map the buffer.
@@ -486,7 +492,7 @@ static int shm_dmabuf_alloc(struct shm_client *client,
 		ret = fd;
 		goto free_buf;
 	}
-	buf_flags = (SHM_ALLOC << 16) | fd_flags;
+	buf_flags = (SHM_ALLOC << 16);
 	ret = buffer_node_create(client, dmabuf, &alloc->gid, buf_flags, len);
 	if (ret)
 		goto free_buf;
@@ -725,6 +731,8 @@ static int do_sync(struct device *dev, struct berlin_buffer_node *bn,
 			pr_err("map dmabuf %p failed with err=%ld\n", bn->dmabuf, PTR_ERR(bn->sg_table));
 			return PTR_ERR(bn->sg_table);
 		}
+
+		/* get pa when do_sync to save shm_get_pa time*/
 		if (bn->sg_table->nents > 1) {
 			bn->phy_addr_flags = SHM_PA_SCATTER;
 		}
@@ -732,11 +740,9 @@ static int do_sync(struct device *dev, struct berlin_buffer_node *bn,
 			bn->phy_addr = (unsigned long)PFN_PHYS(page_to_pfn(sg_page(bn->sg_table->sgl)));
 			bn->phy_addr_flags = SHM_PA_CONTIGUOUS;
 		}
-
-		/* dma_buf_map_attachment cantains clean cache ops, so here directly return 0 */
-		return 0;
 	}
 	table = bn->sg_table;
+
 	switch (data->op) {
 	case SHM_INVALIDATE_CACHE:
 		mutex_lock(&bn->lock);
