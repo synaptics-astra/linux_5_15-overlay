@@ -329,6 +329,7 @@ static struct dma_buf *cma_cust_heap_allocate(struct dma_heap *heap,
 	unsigned long align = get_order(size);
 	struct page *cma_pages;
 	struct dma_buf *dmabuf;
+	char tmpbuf[64];
 	int ret = -ENOMEM;
 	pgoff_t pg;
 
@@ -401,6 +402,9 @@ static struct dma_buf *cma_cust_heap_allocate(struct dma_heap *heap,
 		goto free_meta;
 	}
 
+	snprintf(tmpbuf, sizeof(tmpbuf), "%d %d %s\n", task_tgid_vnr(current),
+						task_pid_vnr(current), current->comm);
+	dma_buf_set_name(dmabuf, tmpbuf);
 	return dmabuf;
 
 free_meta:

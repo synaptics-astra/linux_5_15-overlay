@@ -469,6 +469,7 @@ static struct dma_buf *berlin_heap_allocate(struct dma_heap *heap,
 	struct berlin_heap *berlin_heap = dma_heap_get_drvdata(heap);
 	struct berlin_heap_buffer *buffer;
 	struct dma_buf *dmabuf;
+	char tmpbuf[64];
 	DEFINE_DMA_BUF_EXPORT_INFO(exp_info);
 
 	buffer = kzalloc(sizeof(*buffer), GFP_KERNEL);
@@ -513,6 +514,9 @@ static struct dma_buf *berlin_heap_allocate(struct dma_heap *heap,
 		ret = PTR_ERR(dmabuf);
 		goto err_free_pages;
 	}
+	snprintf(tmpbuf, sizeof(tmpbuf), "%d %d %s\n", task_tgid_vnr(current),
+				task_pid_vnr(current), current->comm);
+	dma_buf_set_name(dmabuf, tmpbuf);
 	return dmabuf;
 
 err_free_pages:

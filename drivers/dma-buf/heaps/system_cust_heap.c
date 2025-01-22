@@ -438,6 +438,7 @@ static struct dma_buf *system_cust_heap_do_allocate(struct dma_heap *heap,
 	struct scatterlist *sg;
 	struct list_head pages;
 	struct page *page, *tmp_page;
+	char tmpbuf[64];
 	int i, ret = -ENOMEM;
 
 	buffer = kzalloc(sizeof(*buffer), GFP_KERNEL);
@@ -508,6 +509,9 @@ static struct dma_buf *system_cust_heap_do_allocate(struct dma_heap *heap,
 		dma_unmap_sgtable(dma_heap_get_dev(heap), table, DMA_BIDIRECTIONAL, 0);
 	}
 
+	snprintf(tmpbuf, sizeof(tmpbuf), "%d %d %s\n", task_tgid_vnr(current),
+				task_pid_vnr(current), current->comm);
+	dma_buf_set_name(dmabuf, tmpbuf);
 	return dmabuf;
 
 free_pages:
