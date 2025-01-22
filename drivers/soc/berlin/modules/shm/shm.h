@@ -64,6 +64,7 @@ struct berlin_buffer_node {
 	struct sg_table *sg_table;
 	struct dma_buf_attachment *attach;
 	unsigned long phy_addr;
+	int phy_addr_flags;
 	struct mutex lock;
 };
 

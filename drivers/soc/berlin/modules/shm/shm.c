@@ -39,6 +39,12 @@ enum shm_dmabuf_src {
 	SHM_ALLOC
 };
 
+enum shm_dmabuf_pa_flags {
+	SHM_PA_INVALID,
+	SHM_PA_SCATTER,
+	SHM_PA_CONTIGUOUS,
+};
+
 static struct shm_device shm_dev;
 
 static void berlin_buffer_node_destroy(struct kref *kref)
@@ -53,7 +59,8 @@ static void berlin_buffer_node_destroy(struct kref *kref)
 
 	pr_debug("dma buffer refcount before put: %ld\n",
 		atomic_long_read(&bn->dmabuf->file->f_count));
-	dma_buf_unmap_attachment(bn->attach, bn->sg_table, DMA_BIDIRECTIONAL);
+	if (bn->sg_table)
+		dma_buf_unmap_attachment(bn->attach, bn->sg_table, DMA_BIDIRECTIONAL);
 	dma_buf_detach(bn->dmabuf, bn->attach);
 	dma_buf_put(bn->dmabuf);
 
@@ -277,13 +284,24 @@ static int buffer_node_create(struct shm_client *client,
 		ret = PTR_ERR(bn->attach);
 		goto free1;
 	}
-	bn->sg_table = dma_buf_map_attachment(bn->attach, DMA_BIDIRECTIONAL);
-	if (IS_ERR(bn->sg_table)) {
-		pr_err("map dmabuf %p failed with err=%ld\n", bn->dmabuf, PTR_ERR(bn->sg_table));
-		ret = PTR_ERR(bn->sg_table);
-		goto free2;
+
+	/* for SHM_REG, we don't need to map the buffer here. Since it's uauslly called dynamically
+	 * And dma_buf_map_attachment will hurt performance, so we skip it here.
+	 * When get_pa or cached_sync, then we map the buffer.
+	 */
+	if (flags >> 16 == SHM_ALLOC) {
+		bn->sg_table = dma_buf_map_attachment(bn->attach, DMA_BIDIRECTIONAL);
+		if (IS_ERR(bn->sg_table)) {
+			pr_err("map dmabuf %p failed with err=%ld\n", bn->dmabuf, PTR_ERR(bn->sg_table));
+			ret = PTR_ERR(bn->sg_table);
+			goto free2;
+		}
+		bn->phy_addr = (unsigned long)PFN_PHYS(page_to_pfn(sg_page(bn->sg_table->sgl)));
+		if (bn->sg_table->nents > 1)
+			bn->phy_addr_flags = SHM_PA_SCATTER;
+		else
+			bn->phy_addr_flags = SHM_PA_CONTIGUOUS;
 	}
-	bn->phy_addr = (unsigned long)PFN_PHYS(page_to_pfn(sg_page(bn->sg_table->sgl)));
 	mutex_init(&bn->lock);
 
 	down_write(&shm_dev.idr_lock);
@@ -311,7 +329,8 @@ free4:
 	idr_remove(&shm_dev.idr, bn->gid);
 	up_write(&shm_dev.idr_lock);
 free3:
-	dma_buf_unmap_attachment(bn->attach, bn->sg_table, DMA_BIDIRECTIONAL);
+	if (bn->sg_table)
+		dma_buf_unmap_attachment(bn->attach, bn->sg_table, DMA_BIDIRECTIONAL);
 free2:
 	dma_buf_detach(bn->dmabuf, bn->attach);
 free1:
@@ -624,13 +643,38 @@ static int shm_get_pa(struct shm_misc_data *data)
 	}
 	up_read(&shm_dev.idr_lock);
 
-	if (bn->sg_table->nents > 1) {
+	if (bn->phy_addr_flags == SHM_PA_INVALID) {
+		if (!bn->sg_table) {
+			bn->sg_table = dma_buf_map_attachment(bn->attach, DMA_BIDIRECTIONAL);
+			if (IS_ERR(bn->sg_table)) {
+				pr_err("map dmabuf %p failed with err=%ld\n", bn->dmabuf, PTR_ERR(bn->sg_table));
+				buffer_dec_ref(bn);
+				return PTR_ERR(bn->sg_table);
+			}
+		}
+		if (bn->sg_table->nents > 1) {
+			bn->phy_addr_flags = SHM_PA_SCATTER;
+		}
+		else {
+			bn->phy_addr = (unsigned long)PFN_PHYS(page_to_pfn(sg_page(bn->sg_table->sgl)));
+			bn->phy_addr_flags = SHM_PA_CONTIGUOUS;
+		}
+		dma_buf_unmap_attachment(bn->attach, bn->sg_table, DMA_BIDIRECTIONAL);
+		bn->sg_table = NULL;
+	}
+
+	if (bn->phy_addr_flags == SHM_PA_SCATTER) {
 		data->phy_addr = 0;
 		data->len = bn->dmabuf->size;
-	} else {
+	} else if (bn->phy_addr_flags == SHM_PA_CONTIGUOUS) {
 		data->phy_addr = bn->phy_addr;
 		data->len = bn->dmabuf->size;
+	} else {
+		pr_err("%s: invalid phy_addr_flags[%d] for gid[%08x].\n",
+				__func__, bn->phy_addr_flags, data->gid);
+		return -EINVAL;
 	}
+
 	pr_debug("%s: gid[%08x] addr[%llx] len[%llx].\n",
 		  __func__, data->gid, data->phy_addr, data->len);
 	buffer_dec_ref(bn);
@@ -662,7 +706,7 @@ static int shm_attach(struct shm_client *client, int fd, int *gid)
 static int do_sync(struct device *dev, struct berlin_buffer_node *bn,
 		   struct shm_sync_data *data)
 {
-	struct sg_table *table = bn->sg_table;
+	struct sg_table *table = NULL;
 	unsigned long offset, region_len, op_len;
 	struct scatterlist *sg;
 	phys_addr_t phys_addr;
@@ -675,6 +719,24 @@ static int do_sync(struct device *dev, struct berlin_buffer_node *bn,
 
 	offset = data->offset;
 	region_len = data->len;
+	if (!bn->sg_table) {
+		bn->sg_table = dma_buf_map_attachment(bn->attach, DMA_BIDIRECTIONAL);
+		if (IS_ERR(bn->sg_table)) {
+			pr_err("map dmabuf %p failed with err=%ld\n", bn->dmabuf, PTR_ERR(bn->sg_table));
+			return PTR_ERR(bn->sg_table);
+		}
+		if (bn->sg_table->nents > 1) {
+			bn->phy_addr_flags = SHM_PA_SCATTER;
+		}
+		else {
+			bn->phy_addr = (unsigned long)PFN_PHYS(page_to_pfn(sg_page(bn->sg_table->sgl)));
+			bn->phy_addr_flags = SHM_PA_CONTIGUOUS;
+		}
+
+		/* dma_buf_map_attachment cantains clean cache ops, so here directly return 0 */
+		return 0;
+	}
+	table = bn->sg_table;
 	switch (data->op) {
 	case SHM_INVALIDATE_CACHE:
 		mutex_lock(&bn->lock);
