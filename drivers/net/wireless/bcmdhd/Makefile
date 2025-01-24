@@ -713,6 +713,9 @@ ifneq ($(CONFIG_ARCH_HISI),)
 	DHDCFLAGS += -DBOARD_HIKEY
 endif
 
+
+DHDCFLAGS += -DDHD_WET
+
 EXTRA_CFLAGS += $(DHDCFLAGS) -DDHD_DEBUG
 EXTRA_CFLAGS += -DDHD_COMPILED=\"$(BCMDHD_ROOT)\"
 EXTRA_CFLAGS += -I $(BCMDHD_ROOT)/include -I $(BCMDHD_ROOT)/
@@ -735,6 +738,10 @@ _dhd_lx_mk_dir := $(dir $(lastword $(MAKEFILE_LIST)))
 
 EXTRA_CFLAGS += $(BCMINTERNAL_DFLAGS)
 DHDOFILES += $(BCMINTERNAL_DHDOFILES)
+
+ifneq ($(filter -DDHD_WET, $(DHDCFLAGS)),)
+  DHDOFILES += dhd_wet.o
+endif
 
 # extra Source files
 DHDOFILES += wl_roam.o
