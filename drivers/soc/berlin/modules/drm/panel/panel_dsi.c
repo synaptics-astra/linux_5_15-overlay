@@ -45,6 +45,8 @@ typedef struct panel_desc_t {
 	unsigned char	*cmd;
 	struct gpio_desc	*mipibl;
 	struct regulator	*supply;
+	const char *compatible_panel;
+	struct drm_panel *sub_panel;
 } SYNA_PANEL_DESC;
 
 static struct display_timing synaPanelTimings;
@@ -75,6 +77,9 @@ static int syna_panel_dsi_enable(struct drm_panel *panel)
 			pr_info("failed to enable supply: %d\n", err);
 	}
 
+	if (synaPanelInfo.sub_panel)
+		drm_panel_enable(synaPanelInfo.sub_panel);
+
 	return 0;
 }
 
@@ -87,6 +92,9 @@ static int syna_panel_dsi_disable(struct drm_panel *panel)
 		if (err < 0)
 			pr_info("failed to disable supply: %d\n", err);
 	}
+
+	if (synaPanelInfo.sub_panel)
+		drm_panel_disable(synaPanelInfo.sub_panel);
 
 	return 0;
 }
@@ -109,6 +117,9 @@ static int syna_panel_dsi_prepare(struct drm_panel *panel)
 	syna_dsi_panel_send_cmd(synaPanelInfo.cmdsize, synaPanelInfo.cmd);
 	syna_bridge_modeset(&synaPanelTimings);
 
+	if (synaPanelInfo.sub_panel)
+		drm_panel_prepare(synaPanelInfo.sub_panel);
+
 	return 0;
 }
 
@@ -128,6 +139,8 @@ static int syna_panel_dsi_unprepare(struct drm_panel *panel)
 			}
 		}
 	}
+	if (synaPanelInfo.sub_panel)
+		drm_panel_unprepare(synaPanelInfo.sub_panel);
 
 	return 0;
 }
@@ -201,6 +214,7 @@ int syna_panel_dsi_init(struct platform_device *pdev)
 
 	of_property_read_u32(mipi_dev->of_node, "bits_per_pixel", &synaPanelInfo.bpp);
 	of_property_read_u32(mipi_dev->of_node, "busformat", &synaPanelInfo.outformat);
+	of_property_read_string(mipi_dev->of_node, "compatible_panel", &synaPanelInfo.compatible_panel);
 
 	synaPanelInfo.cmdsize = of_property_count_u8_elems(mipi_dev->of_node, "command");
 
@@ -296,6 +310,9 @@ int syna_panel_dsi_init(struct platform_device *pdev)
 	if (err) {
 		pr_warn("Bridge init failed\n");
 	}
+
+	if (of_device_is_available(of_find_compatible_node(NULL, NULL, synaPanelInfo.compatible_panel)))
+		synaPanelInfo.sub_panel = of_drm_find_panel(of_find_compatible_node(NULL, NULL, synaPanelInfo.compatible_panel));
 
 	return err;
 }

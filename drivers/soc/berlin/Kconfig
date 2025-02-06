@@ -172,6 +172,13 @@ config SYNA_DRM_BRIDGE_LT9611
 	help
 	  syna compatible lt9611 drm bridge
 
+config SYNA_WSPANEL_1080P
+	tristate "syna compatible wspanel 1080p resolution"
+	default n
+	depends on SYNA_DRM
+	help
+	  syna compatible waveshare 13.3 inch 1080P panel
+
 config SYNA_MC_DFC
 	tristate "Support MC hwcc"
 	default n
