@@ -131,6 +131,15 @@
 					/delete-property/port@7;
 					/delete-property/port@8;
 					/delete-property/port@9;
+					port@0 {
+						reg = <0>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_subdev_ep0: endpoint@0 {
+							reg = <0>;
+							remote-endpoint = <&isp_mcm_subdev_ep1>;
+						};
+					};
 					port@1 {
 						reg = <1>;
 						#address-cells = <1>;
@@ -165,6 +174,15 @@
 						isp_vsi_subdev_ep4: endpoint@4 {
 							reg = <4>;
 							remote-endpoint = <&isp_vsi_video_ep3>;
+						};
+					};
+					port@5 {
+						reg = <5>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_vsi_subdev_ep5: endpoint@5 {
+							reg = <5>;
+							remote-endpoint = <&isp_mcm_subdev_ep3>;
 						};
 					};
 					port@6 {
@@ -203,8 +221,43 @@
 							remote-endpoint = <&isp_vsi_video_ep7>;
 						};
 					};
+
 				};
         	};
+		};
+	};
+
+	fragment@3 {
+		target-path = "/soc";
+		__overlay__ {
+			isp_mcm_subdev: isp_mcm_subdev{
+				id = <0>;
+				status = "okay";
+				compatible = "syna,dolphin-mcm";
+				ports {
+					#address-cells = <1>;
+					#size-cells = <0>;
+					port@1 {
+						reg = <1>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_mcm_subdev_ep1: endpoint@1 {
+							reg = <1>;
+							remote-endpoint = <&isp_vsi_subdev_ep0>;
+						};
+					};
+
+					port@3 {
+						reg = <3>;
+						#address-cells = <1>;
+						#size-cells = <0>;
+						isp_mcm_subdev_ep3: endpoint@3 {
+							reg = <3>;
+							remote-endpoint = <&isp_vsi_subdev_ep5>;
+						};
+					};
+				};
+			};
 		};
 	};
 };
