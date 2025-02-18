@@ -4,7 +4,6 @@ obj-$(CONFIG_BERLIN_SHM) += modules/shm/
 obj-$(CONFIG_BERLIN_CC)  += modules/cc/
 obj-$(CONFIG_BERLIN_MSGQ) += modules/msgQ/
 obj-$(CONFIG_BERLIN_VPU)  += modules/vpu/
-obj-$(CONFIG_SYNA_ISP) += modules/isp/
 obj-$(CONFIG_BERLIN_TSP)  += modules/tsp/
 obj-$(CONFIG_BERLIN_AVIO) += modules/avio/
 obj-$(CONFIG_BERLIN_AOUT) += modules/aout/
