@@ -1,6 +1,7 @@
 PWD := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 BERLIN_INC := $(srctree)/drivers/soc/berlin/modules/
 BERLIN_VPP_INC := $(srctree)/drivers/soc/berlin/modules/vpp/include/
+BERLIN_VPP_INC := $(srctree)/drivers/soc/berlin/modules/vpp_mem/include/
 ION_INC := $(srctree)/drivers/staging/android/
 
 ###############################################################################

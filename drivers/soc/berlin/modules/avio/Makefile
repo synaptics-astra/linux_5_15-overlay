@@ -162,7 +162,7 @@ else
 AVIO_VPP_API_OBJS += vpp/ca/source/dummy/hal_vpp_tz.o
 endif
 
-AVIO_INC_PATH += -I$(srctree)/drivers/soc/berlin/modules/vpp/include
+AVIO_INC_PATH += -I$(srctree)/drivers/soc/berlin/modules/vpp_mem/include
 AVIO_INC_PATH += -I$(AVIO_ABS_PATH)/vpp/ca/include
 AVIO_INC_PATH += -I$(AVIO_ABS_PATH)/vpp
 

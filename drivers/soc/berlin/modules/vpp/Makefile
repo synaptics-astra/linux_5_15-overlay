@@ -19,23 +19,11 @@ obj-$(CONFIG_BERLIN_VPP) := vpp.o
 vpp-objs += source/vpp.o       \
           source/vpp_isr.o      \
           source/vpp_fb.o       \
-          source/vpp_api.o       \
-          source/vpp_mem/vpp_mem.o
+          source/vpp_api.o
 
 ifeq ($(SYNA_VPP_TYPE), vsxxx)
 vpp-objs += source/$(SYNA_VPP_TYPE)/vpp_api_priv.o
 vpp-objs += source/$(SYNA_VPP_TYPE)/vpp_res_info.o
-endif
-
-ifeq ($(CONFIG_ION), y)
-vpp-objs += source/vpp_mem/vpp_mem_ion.o
-HEADER_PATH  += -I$(srctree)/drivers/staging/android/
-else
-ifeq ($(CONFIG_DMABUF_HEAPS), y)
-vpp-objs += source/vpp_mem/vpp_mem_dmabuf.o
-else
-vpp-objs += source/vpp_mem/vpp_mem_kmem.o
-endif
 endif
 
 ###############################################################################
@@ -51,6 +39,8 @@ AVIO_INC_PATH += -I$(BERLIN_INC)/avio/dhub
 AVIO_INC_PATH += -I$(BERLIN_INC)/avio/dhub/include
 AVIO_INC_PATH += -I$(BERLIN_INC)/avio/fastcall/include
 AVIO_INC_PATH += -I$(BERLIN_INC)/avio/mipi/include
+AVIO_INC_PATH += -I$(BERLIN_INC)/vpp_mem/include
+
 
 ###############################################################################
 #

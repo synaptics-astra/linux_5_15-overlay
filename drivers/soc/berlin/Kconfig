@@ -28,6 +28,12 @@ config BERLIN_SHM
 	help
 	  SHM support
 
+config BERLIN_VPP_MEM
+	tristate "Support BERLIN VPP MEM module"
+	default n
+	help
+	  VPP MEM support
+
 config BERLIN_VPP
 	tristate "Support Berlin VPP module"
 	default n

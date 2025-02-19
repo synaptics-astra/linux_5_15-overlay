@@ -27,6 +27,7 @@ int VPP_MEM_IsReady(void)
 
 	return res == VPP_MEM_ERROR_TYPE_OK ? 1 : 0;
 }
+EXPORT_SYMBOL(VPP_MEM_IsReady);
 
 int VPP_MEM_InitMemory(VPP_MEM_LIST *shm_list)
 {

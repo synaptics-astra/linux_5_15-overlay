@@ -11,6 +11,7 @@ obj-$(CONFIG_BERLIN_AOUT) += modules/aout/
 obj-$(CONFIG_POWERVR_ROGUE) += modules/rogue/
 obj-$(CONFIG_BERLIN_OVP) += modules/ovp/
 obj-$(CONFIG_BERLIN_SCRD) += modules/smartcard/
+obj-$(CONFIG_BERLIN_VPP_MEM) += modules/vpp_mem/
 obj-$(CONFIG_BERLIN_VPP) += modules/vpp/
 obj-$(CONFIG_BERLIN_CEC) += modules/cec/
 obj-$(CONFIG_HIFI_DSP)  += modules/dsp/

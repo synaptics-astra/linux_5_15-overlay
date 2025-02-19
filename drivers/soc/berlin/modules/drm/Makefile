@@ -8,6 +8,7 @@ HEADER_PATH += -I$(srctree)/drivers/soc/berlin/modules/avio/vpp \
                -I$(srctree)/drivers/soc/berlin/modules/avio/ \
                -I$(srctree)/drivers/soc/berlin/modules/avio/include \
                -I$(srctree)/drivers/soc/berlin/modules/vpp/include \
+               -I$(srctree)/drivers/soc/berlin/modules/vpp_mem/include \
                -I$(srctree)/drivers/soc/berlin/modules/msgQ/
 
 
