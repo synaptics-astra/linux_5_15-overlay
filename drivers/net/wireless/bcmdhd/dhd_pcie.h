@@ -524,6 +524,7 @@ typedef struct dhd_bus {
 	 * This information is used by the bootloader.
 	 */
 	uint32 ramtop_addr;		/* Dongle address of unused space at top of RAM */
+	bool set_fw_addr_len;		/* Store FW addr, len */
 	uint32 fw_download_addr;	/* Dongle address of FW download */
 	uint32 fw_download_len;		/* Length in bytes of FW download */
 	uint32 fwsig_download_addr;	/* Dongle address of FW signature download */
@@ -534,8 +535,10 @@ typedef struct dhd_bus {
 	uint32 fw_memmap_download_len;	/* Length in bytes of FWS memory-info download */
 
 	char fwsig_filename[DHD_FILENAME_MAX];		/* Name of FW signature file */
+	char clm_filename[DHD_FILENAME_MAX];		/* Name of clm blob file */
 	char bootloader_filename[DHD_FILENAME_MAX];	/* Name of bootloader image file */
 	uint32 bootloader_addr;		/* Dongle address of bootloader download */
+	uint32 clm_addr;			/* module_param: dst_addr to clm blob file */
 	bool force_bt_quiesce; /* send bt_quiesce command to BT driver. */
 	bool rc_ep_aspm_cap; /* RC and EP ASPM capable */
 	bool rc_ep_l1ss_cap; /* EC and EP L1SS capable */
@@ -561,6 +564,12 @@ typedef struct dhd_bus {
 	uint32 hwa_mem_base;
 	uint32 hwa_mem_size;
 	dhd_pcie_link_state_type_t link_state;
+	uint32		otp_addr;	/* module_param: dst_addr to otp file */
+#ifdef BL_CONS_LOG
+	uint32 bl_cons_addr_reg;
+	uint64 rd_sboot_stats_time;
+	uint64 rd_first_msg_time;
+#endif /* BL_CONS_LOG */
 } dhd_bus_t;
 
 #ifdef DHD_MSI_SUPPORT

@@ -298,6 +298,10 @@ int dhd_if_threshold = DHD_IF_THRESHOLD_DEFAULT;
 module_param(dhd_if_threshold, int, 0);
 #endif /* BCM_ROUTER_DHD */
 
+#if defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT)
+uint32 dngl_console_addr = 0;
+module_param(dngl_console_addr, uint, 0644);
+#endif /* defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT) */
 /* XXX: where does this belong? */
 /* XXX: this needs to reviewed for host OS. */
 const uint8 wme_fifo2ac[] = { 0, 1, 2, 3, 1, 1 };
@@ -503,21 +507,39 @@ uint dhd_download_fw_on_driverload = TRUE;
 /* Definitions to provide path to the firmware and nvram
  * example nvram_path[MOD_PARAM_PATHLEN]="/projects/wlan/nvram.txt"
  */
-char firmware_path[MOD_PARAM_PATHLEN];
-char nvram_path[MOD_PARAM_PATHLEN];
-char clm_path[MOD_PARAM_PATHLEN];
+#ifdef DHD_LINUX_STD_FW_API
+char firmware_path[MOD_PARAM_PATHLEN] = DHD_FW_NAME;
+char nvram_path[MOD_PARAM_PATHLEN] = DHD_NVRAM_NAME;
+char clm_path[MOD_PARAM_PATHLEN] = DHD_CLM_NAME;
+#else
+char firmware_path[MOD_PARAM_PATHLEN] = CONFIG_BCMDHD_FW_PATH;
+char nvram_path[MOD_PARAM_PATHLEN] = CONFIG_BCMDHD_NVRAM_PATH;
+char clm_path[MOD_PARAM_PATHLEN] = CONFIG_BCMDHD_CLM_PATH;
+#endif /* DHD_LINUX_STD_FW_API */
+char signature_path[MOD_PARAM_PATHLEN];
+module_param_string(firmware_path, firmware_path, MOD_PARAM_PATHLEN, 0660);
+module_param_string(nvram_path, nvram_path, MOD_PARAM_PATHLEN, 0660);
+module_param_string(clm_path, clm_path, MOD_PARAM_PATHLEN, 0660);
+module_param_string(signature_path, signature_path, MOD_PARAM_PATHLEN, 0660);
+#ifdef BL_RAM_BOOT
+char boot_path[MOD_PARAM_PATHLEN];
+module_param_string(boot_path, boot_path, MOD_PARAM_PATHLEN, 0660);
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+char otp_addr[MOD_PARAM_PATHLEN];
+module_param_string(otp_addr, otp_addr, MOD_PARAM_PATHLEN, 0660);
+#endif /* BL_SIM_OTP */
 #ifdef DHD_UCODE_DOWNLOAD
 char ucode_path[MOD_PARAM_PATHLEN];
+module_param_string(ucode_path, ucode_path, MOD_PARAM_PATHLEN, 0660);
 #endif /* DHD_UCODE_DOWNLOAD */
 
-module_param_string(clm_path, clm_path, MOD_PARAM_PATHLEN, 0660);
-
 /* backup buffer for firmware and nvram path */
-char fw_bak_path[MOD_PARAM_PATHLEN];
-char nv_bak_path[MOD_PARAM_PATHLEN];
+char fw_bak_path[MOD_PARAM_PATHLEN] = "";
+char nv_bak_path[MOD_PARAM_PATHLEN] = "";
 
 /* information string to keep firmware, chio, cheip version info visiable from log */
-char info_string[MOD_PARAM_INFOLEN];
+char info_string[MOD_PARAM_INFOLEN] = "";
 module_param_string(info_string, info_string, MOD_PARAM_INFOLEN, 0444);
 int op_mode = 0;
 int disable_proptx = 0;
@@ -597,13 +619,7 @@ module_param(dhd_arp_mode, uint, 0);
 #endif /* ARP_OFFLOAD_SUPPORT */
 
 /* Disable Prop tx */
-module_param(disable_proptx, int, 0644);
-/* load firmware and/or nvram values from the filesystem */
-module_param_string(firmware_path, firmware_path, MOD_PARAM_PATHLEN, 0660);
-module_param_string(nvram_path, nvram_path, MOD_PARAM_PATHLEN, 0660);
-#ifdef DHD_UCODE_DOWNLOAD
-module_param_string(ucode_path, ucode_path, MOD_PARAM_PATHLEN, 0660);
-#endif /* DHD_UCODE_DOWNLOAD */
+module_param(disable_proptx, int, 0660);
 
 /* wl event forwarding */
 #ifdef WL_EVENT_ENAB
@@ -626,7 +642,12 @@ module_param(logtrace_pkt_sendup, uint, 0660);
 #define WATCHDOG_EXTEND_INTERVAL (2000)
 
 uint dhd_watchdog_ms = CUSTOM_DHD_WATCHDOG_MS;
+// modify to allow external control
+#ifdef DHD_FW_LOG_SUPPORT
+module_param(dhd_watchdog_ms, uint, 0644);
+#else // DHD_FW_LOG_SUPPORT
 module_param(dhd_watchdog_ms, uint, 0);
+#endif // DHD_FW_LOG_SUPPORT
 
 #ifdef DHD_PCIE_RUNTIMEPM
 uint dhd_runtimepm_ms = CUSTOM_DHD_RUNTIME_MS;
@@ -634,14 +655,23 @@ uint dhd_runtimepm_ms = CUSTOM_DHD_RUNTIME_MS;
 
 #if defined(DHD_DEBUG)
 /* Console poll interval */
-#if defined(OEM_ANDROID)
-uint dhd_console_ms = 0;  /* XXX andrey by default no fw msg prints */
+#ifdef DHD_FW_LOG_SUPPORT
+uint dhd_console_ms = 5;
+#else // DHD_FW_LOG_SUPPORT
+#ifdef CUSTOM_DHD_CONSOLE_MS
+uint dhd_console_ms = CUSTOM_DHD_CONSOLE_MS;
 #else
-uint dhd_console_ms = 250;
-#endif /* OEM_ANDROID */
+uint dhd_console_ms = 0;  /* XXX andrey by default no fw msg prints */
+#endif /* CUSTOM_DHD_CONSOLE_MS */
+#endif // DHD_FW_LOG_SUPPORT
 module_param(dhd_console_ms, uint, 0644);
 #else
+#ifdef DHD_FW_LOG_SUPPORT
+uint dhd_console_ms = 10;
+module_param(dhd_console_ms, uint, 0644);
+#else // DHD_FW_LOG_SUPPORT
 uint dhd_console_ms = 0;
+#endif // DHD_FW_LOG_SUPPORT
 #endif /* DHD_DEBUG */
 
 /* Flag for platform power OFF but WiFi power ON */
@@ -983,7 +1013,7 @@ uint enable_ecounter = TRUE;
 #endif
 module_param(enable_ecounter, uint, 0);
 
-#ifdef BCMQT_HW
+#if defined(BCMQT_HW) || defined(BL_RAM_BOOT)
 int qt_flr_reset = FALSE;
 module_param(qt_flr_reset, int, 0);
 
@@ -2644,7 +2674,11 @@ dhd_timeout_start(dhd_timeout_t *tmo, uint usec)
 #endif
 	tmo->increment = 0;
 	tmo->elapsed = 0;
+#ifdef BL_CONS_LOG
+	tmo->tick = 1 * USEC_PER_MSEC; /* 1 msec */
+#else /* BL_RAM_BOOT */
 	tmo->tick = 10 * USEC_PER_MSEC;	/* 10 msec */
+#endif /* BL_RAM_BOOT */
 }
 
 int
@@ -6798,6 +6832,19 @@ dhd_bus_get(wlan_bt_handle_t handle, bus_owner_t owner)
 		/* update firmware and nvram path to sdio bus */
 		dhd_bus_update_fw_nv_path(dhd->pub.bus,
 			dhd->fw_path, dhd->nv_path);
+		/* update clm path to sdio bus */
+		dhd_bus_update_clm_path(dhd->pub.bus, dhd->clm_path);
+#ifdef FW_SIGNATURE
+		/* update firmware signatre path to sdio bus */
+		dhd_bus_update_fw_sig_path(dhd->pub.bus, dhd->sig_path);
+#endif
+#ifdef BL_RAM_BOOT
+		dhd_bus_update_boot_path(dhd->pub.bus, dhd->boot_path);
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+		dhd_bus_update_otp_addr(dhd->pub.bus, dhd->otp_addr);
+#endif /* BL_SIM_OTP */
+
 		/* download the firmware, Enable F2 */
 		/* TODO: Should be done only in case of FW switch */
 		ret = dhd_bus_devreset(dhdp, FALSE);
@@ -8427,6 +8474,15 @@ dhd_open(struct net_device *net)
 exit:
 	mutex_unlock(&dhd->pub.ndev_op_sync);
 	if (ret) {
+
+#if defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT)
+		if (dngl_console_addr && dhd->pub.bus) {
+			if (dhd_bus_console_dump(dhd->pub.bus)) {
+				DHD_ERROR(("Failed to dump console log over bus\n"));
+			}
+		}
+#endif /* defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT) */
+
 		if (ret != BCME_NOMEM) {
 			dhd_force_collect_init_fail_dumps(&dhd->pub);
 		} else {
@@ -10627,13 +10683,55 @@ int dhd_bus_get_fw_mode(dhd_pub_t *dhdp)
 }
 
 extern char * nvram_get(const char *name);
+
+#ifdef DHD_LINUX_STD_FW_API
+static const char * dhd_get_filename(const char * pFilename)
+{
+	const char * pName = NULL;
+
+	// kernel 'fw_get_filesystem_firmware' accepts the name with
+	// sub-folder, so we only process those absolute path case.
+	if ((pFilename) && ('/' == *pFilename)) {
+		// back/reverse search the '/'
+		pName = strrchr(pFilename, '/');
+		if (!pName) {
+			pName = pFilename;
+		} else {
+			if (pName[1]) {
+				pName++;
+				DHD_ERROR(("%s: *Warning, drop PATH from '%s' to '%s' since"
+				           " standard FW API only support filename\n",
+				           __FUNCTION__, pFilename, pName));
+			} else {
+				pName = NULL;
+			}
+		}
+	} else {
+		pName = pFilename;
+	}
+
+	return pName;
+}
+#endif // DHD_LINUX_STD_FW_API
 #ifndef BCMDBUS
 bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 {
 	int fw_len;
 	int nv_len;
+	int clm_len;
+	int sig_len;
 	const char *fw = NULL;
 	const char *nv = NULL;
+	const char *clm = NULL;
+	const char *sig = NULL;
+#ifdef BL_RAM_BOOT
+	int boot_len;
+	const char *boot = NULL;
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+	//int otp_len;
+	const char *otp = NULL;
+#endif /* BL_SIM_OTP */
 #ifdef DHD_UCODE_DOWNLOAD
 	int uc_len;
 	const char *uc = NULL;
@@ -10641,50 +10739,20 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 	wifi_adapter_info_t *adapter = dhdinfo->adapter;
 	int fw_path_len = sizeof(dhdinfo->fw_path);
 	int nv_path_len = sizeof(dhdinfo->nv_path);
+	int clm_path_len = sizeof(dhdinfo->clm_path);
+	int sig_path_len = sizeof(dhdinfo->sig_path);
+#ifdef BL_RAM_BOOT
+	int boot_path_len = sizeof(dhdinfo->boot_path);
+#endif /* BL_RAM_BOOT */
 
 	/* Update firmware and nvram path. The path may be from adapter info or module parameter
 	 * The path from adapter info is used for initialization only (as it won't change).
-	 *
-	 * The firmware_path/nvram_path module parameter may be changed by the system at run
-	 * time. When it changes we need to copy it to dhdinfo->fw_path. Also Android private
-	 * command may change dhdinfo->fw_path. As such we need to clear the path info in
-	 * module parameter after it is copied. We won't update the path until the module parameter
-	 * is changed again (first character is not '\0')
 	 */
-
-	/* set default firmware and nvram path for built-in type driver */
-	/* we will use dhd_autosel_fwnv_name to auto select FW/NV */
-	if (FALSE) {
-#ifdef DHD_LINUX_STD_FW_API
-		fw = DHD_FW_NAME;
-		nv = DHD_NVRAM_NAME;
-#else
-#ifdef CONFIG_BCMDHD_FW_PATH
-		fw = VENDOR_PATH CONFIG_BCMDHD_FW_PATH;
-#endif /* CONFIG_BCMDHD_FW_PATH */
-#ifdef CONFIG_BCMDHD_NVRAM_PATH
-		nv = VENDOR_PATH CONFIG_BCMDHD_NVRAM_PATH;
-#endif /* CONFIG_BCMDHD_NVRAM_PATH */
-#endif /* DHD_LINUX_STD_FW_API */
-	}
-
-	/* check if we need to initialize the path */
-	if (dhdinfo->fw_path[0] == '\0') {
-		if (adapter && adapter->fw_path && adapter->fw_path[0] != '\0') {
-			fw = adapter->fw_path;
-		}
-	}
-
-	if (dhdinfo->nv_path[0] == '\0') {
-		if (adapter && adapter->nv_path && adapter->nv_path[0] != '\0')
-			nv = adapter->nv_path;
-	}
-
-	/* Use module parameter if it is valid, EVEN IF the path has not been initialized
-	 *
-	 * TODO: need a solution for multi-chip, can't use the same firmware for all chips
-	 */
-	if (firmware_path[0] != '\0') {
+	if ('\0' != firmware_path[0]) {
+		/* Use module parameter if it is valid, EVEN IF the path has not been initialized
+		 *
+		 * TODO: need a solution for multi-chip, can't use the same firmware for all chips
+		 */
 		/* Newline is getting added sometimes when firmware_path module parameter
 		 * is updated via command line using echo command, due to which
 		 * file not found error is seen, hence replacing '\n' with '\0'.
@@ -10693,14 +10761,93 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 			firmware_path[strlen(firmware_path)-1] = '\0';
 		}
 		fw = firmware_path;
+	} else if ('\0' != dhdinfo->fw_path[0]) {
+		/* The firmware_path/nvram_path module parameter may be changed
+		 * by the system at run time. When it changes we need to copy it
+		 * to dhdinfo->fw_path. Also Android private command may change
+		 * dhdinfo->fw_path. As such we need to clear the path info in
+		 * module parameter after it is copied. We won't update the path
+		 * until the module parameter is changed again (first character
+		 * is not '\0')
+		 */
+		fw = NULL;
+	} else if (adapter && adapter->fw_path && ('\0' != adapter->fw_path[0])) {
+		fw = adapter->fw_path;
+	} else {
+#ifdef DHD_LINUX_STD_FW_API
+		fw = DHD_FW_NAME;
+		nv = DHD_NVRAM_NAME;
+#else // DHD_LINUX_STD_FW_API
+		fw = CONFIG_BCMDHD_FW_PATH;
+#endif /* DHD_LINUX_STD_FW_API */
 	}
-
-	if (nvram_path[0] != '\0') {
+	if ('\0' != nvram_path[0]) {
 		if (nvram_path[strlen(nvram_path)-1] == '\n') {
 			nvram_path[strlen(nvram_path)-1] = '\0';
 		}
 		nv = nvram_path;
+	} else if ('\0' != dhdinfo->nv_path[0]) {
+		// keep the original value
+		nv = NULL;
+	} else if (adapter && adapter->nv_path && ('\0' != adapter->nv_path[0])) {
+		nv = adapter->nv_path;
+	} else {
+#ifdef DHD_LINUX_STD_FW_API
+		nv = DHD_NVRAM_NAME;
+#else // DHD_LINUX_STD_FW_API
+		nv = CONFIG_BCMDHD_NVRAM_PATH;
+#endif /* DHD_LINUX_STD_FW_API */
 	}
+	if (clm_path[0] != '\0') {
+		if (clm_path[strlen(clm_path)-1] == '\n') {
+			clm_path[strlen(clm_path)-1] = '\0';
+		}
+		clm = clm_path;
+	} else if ('\0' != dhdinfo->clm_path[0]) {
+		// keep the original value
+		clm = NULL;
+	} else if (adapter && adapter->clm_path && ('\0' != adapter->clm_path[0])) {
+		clm = adapter->clm_path;
+	} else {
+#ifdef DHD_LINUX_STD_FW_API
+		clm = DHD_CLM_NAME;
+#else // DHD_LINUX_STD_FW_API
+		clm = CONFIG_BCMDHD_CLM_PATH;
+#endif /* DHD_LINUX_STD_FW_API */
+	}
+	if ('\0' != signature_path[0]) {
+		if (signature_path[strlen(signature_path)-1] == '\n') {
+			signature_path[strlen(signature_path)-1] = '\0';
+		}
+		sig = signature_path;
+	} else if ('\0' != dhdinfo->sig_path[0]) {
+		/* keep the original value */
+		sig = NULL;
+	} else if (adapter && adapter->sig_path && ('\0' != adapter->sig_path[0])) {
+		sig = adapter->sig_path;
+	}
+#ifdef BL_RAM_BOOT
+	if ('\0' != boot_path[0]) {
+		if (boot_path[strlen(boot_path)-1] == '\n') {
+			boot_path[strlen(boot_path)-1] = '\0';
+		}
+		boot = boot_path;
+	} else if ('\0' != dhdinfo->boot_path[0]) {
+		boot = NULL;
+	} else if (adapter && adapter->boot_path && ('\0' != adapter->boot_path[0])) {
+		boot = adapter->boot_path;
+	}
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+	if ('\0' != otp_addr[0]) {
+		if (otp_addr[strlen(otp_addr)-1] == '\n') {
+			otp_addr[strlen(otp_addr)-1] = '\0';
+		}
+		otp = otp_addr;
+	} else if (0 != dhdinfo->otp_addr) {
+		otp = NULL;
+	}
+#endif /* BL_SIM_OTP */
 #ifdef DHD_UCODE_DOWNLOAD
 	if (ucode_path[0] != '\0')
 		uc = ucode_path;
@@ -10719,12 +10866,22 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 		snprintf(var, sizeof(var), "nvram_path%d", dhdinfo->unit);
 		nv = nvram_get(var);
 	}
-	DHD_ERROR(("dhd:%d: fw path:%s nv path:%s\n", dhdinfo->unit, fw, nv));
-#endif
+	if (!sig) {
+		char var[32];
 
-	if ((!fw) && (dhdinfo->fw_path[0] == '\0')) {
-		dhd_autosel_fwnv_name(&dhdinfo->pub, dhdinfo->fw_path, dhdinfo->nv_path);
+		snprintf(var, sizeof(var), "signature_path%d", dhdinfo->unit);
+		nv = nvram_get(var);
 	}
+	DHD_ERROR(("dhd:%d: fw path:%s nv path:%s sig path:%s\n", dhdinfo->unit, fw, nv, sig));
+#endif /* BCM_ROUTER_DHD */
+
+#ifdef DHD_LINUX_STD_FW_API
+	// preprocess the filename to only left 'name'
+	fw  = (fw) ?dhd_get_filename(fw) :NULL;
+	nv  = (nv) ?dhd_get_filename(nv) :NULL;
+	clm = (clm)?dhd_get_filename(clm):NULL;
+	sig = (sig)?dhd_get_filename(sig):NULL;
+#endif // DHD_LINUX_STD_FW_API
 
 	if (fw && fw[0] != '\0' && (dhdinfo->fw_path[0] == '\0') ) {
 		fw_len = strlen(fw);
@@ -10732,7 +10889,10 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 			DHD_ERROR(("fw path len exceeds max len of dhdinfo->fw_path\n"));
 			return FALSE;
 		}
-		strlcpy(dhdinfo->fw_path, fw, fw_path_len);
+		snprintf(dhdinfo->fw_path, fw_path_len, "%s%s", VENDOR_PATH, fw);
+#ifdef SHOW_LOGTRACE
+		st_str_file_path = dhdinfo->fw_path;
+#endif /* SHOW_LOGTRACE */
 	}
 	if (nv && nv[0] != '\0' && (dhdinfo->nv_path[0] == '\0')) {
 		nv_len = strlen(nv);
@@ -10740,8 +10900,7 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 			DHD_ERROR(("nvram path len exceeds max len of dhdinfo->nv_path\n"));
 			return FALSE;
 		}
-		memset(dhdinfo->nv_path, 0, nv_path_len);
-		strlcpy(dhdinfo->nv_path, nv, nv_path_len);
+		snprintf(dhdinfo->nv_path, nv_path_len, "%s%s", VENDOR_PATH, nv);
 #ifdef DHD_USE_SINGLE_NVRAM_FILE
 		/* Remove "_net" or "_mfg" tag from current nvram path */
 		{
@@ -10770,6 +10929,39 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 		}
 #endif /* DHD_USE_SINGLE_NVRAM_FILE */
 	}
+	/* CLM blob */
+	if (clm && clm[0] != '\0') {
+		clm_len = strlen(clm);
+		if (clm_len >= clm_path_len) {
+			DHD_ERROR(("clm path len exceeds max len of dhdinfo->clm_path\n"));
+			return FALSE;
+		}
+		snprintf(dhdinfo->clm_path, clm_path_len, "%s%s", VENDOR_PATH, clm);
+	}
+	/* Signature file */
+	if (sig && sig[0] != '\0') {
+		sig_len = strlen(sig);
+		if (sig_len >= sig_path_len) {
+			DHD_ERROR(("sig path len exceeds max len of dhdinfo->sig_path\n"));
+			return FALSE;
+		}
+		snprintf(dhdinfo->sig_path, sig_path_len, "%s%s", VENDOR_PATH, sig);
+	}
+#ifdef BL_RAM_BOOT
+	if (boot && boot[0] != '\0') {
+		boot_len = strlen(boot);
+		if (boot_len >= boot_path_len) {
+			DHD_ERROR(("boot path len exceeds max len of dhdinfo->boot_path\n"));
+			return FALSE;
+		}
+		snprintf(dhdinfo->boot_path, boot_path_len, "%s%s", VENDOR_PATH, boot);
+	}
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+	if (otp && otp[0] != '\0') {
+		dhdinfo->otp_addr = bcm_strtoul(otp, NULL, 0);
+	}
+#endif /* BL_SIM_OTP */
 #ifdef DHD_UCODE_DOWNLOAD
 	if (uc && uc[0] != '\0') {
 		uc_len = strlen(uc);
@@ -10785,6 +10977,14 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 	if (dhd_download_fw_on_driverload) {
 		firmware_path[0] = '\0';
 		nvram_path[0] = '\0';
+		clm_path[0] = '\0';
+		signature_path[0] = '\0';
+#ifdef BL_RAM_BOOT
+		boot_path[0] = '\0';
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+		otp_addr[0] = '\0';
+#endif /* BL_SIM_OTP */
 	}
 #ifdef DHD_UCODE_DOWNLOAD
 	ucode_path[0] = '\0';
@@ -10801,6 +11001,18 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 		DHD_ERROR(("nvram path not found\n"));
 		return FALSE;
 	}
+	if (dhdinfo->clm_path[0] == '\0') {
+		DHD_ERROR(("clm path not found\n"));
+		return FALSE;
+	}
+	if (dhdinfo->sig_path[0] == '\0') {
+		DHD_ERROR(("signature path not found\n"));
+	}
+#ifdef BL_RAM_BOOT
+	if (dhdinfo->boot_path[0] == '\0') {
+		DHD_ERROR(("otp path not found\n"));
+	}
+#endif /* BL_RAM_BOOT */
 #endif /* BCMEMBEDIMAGE */
 
 	return TRUE;
@@ -10847,7 +11059,7 @@ extern bool dhd_update_btfw_path(dhd_info_t *dhdinfo, char* btfw_path)
 			DHD_ERROR(("fw path len exceeds max len of dhdinfo->btfw_path\n"));
 			return FALSE;
 		}
-		strlcpy(dhdinfo->btfw_path, fw, sizeof(dhdinfo->btfw_path));
+		snprintf(dhdinfo->btfw_path, sizeof(dhdinfo->btfw_path), "%s%s", VENDOR_PATH, fw);
 	}
 
 	/* clear the path in module parameter */
@@ -10948,8 +11160,18 @@ dhd_bus_start(dhd_pub_t *dhdp)
 #if defined(DHD_DEBUG) && defined(BCMSDIO)
 		fw_download_start = OSL_SYSUPTIME();
 #endif /* DHD_DEBUG && BCMSDIO */
+#ifdef BL_RAM_BOOT
+		DHD_ERROR(("%s download bootrom %s\n",
+			__FUNCTION__, dhd->boot_path));
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+		DHD_ERROR(("%s download otp 0x%04x\n",
+			__FUNCTION__, dhd->otp_addr));
+#endif /* BL_SIM_OTP */
 		ret = dhd_bus_download_firmware(dhd->pub.bus, dhd->pub.osh,
-		                                dhd->fw_path, dhd->nv_path);
+		                                dhd->fw_path, dhd->nv_path,
+		                                dhd->sig_path, dhd->boot_path,
+		                                dhd->otp_addr, dhd->clm_path);
 #if defined(DHD_DEBUG) && defined(BCMSDIO)
 		fw_download_end = OSL_SYSUPTIME();
 #endif /* DHD_DEBUG && BCMSDIO */

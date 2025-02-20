@@ -4260,6 +4260,8 @@ typedef volatile struct {
 #define CR4_43752_RAM_BASE                   (0x170000)
 #define CR4_43756_RAM_BASE                   (0x170000)
 #define CR4_43711_RAM_BASE                   (0x170000)
+#define CR4_4612_RAM_BASE                    (0x1B0000)
+#define CR4_5312_RAM_BASE                    (0x1B0000)
 #define CR4_4376_RAM_BASE                    (0x352000)
 #define CR4_4378_RAM_BASE                    (0x352000)
 #define CR4_4381_RAM_BASE                    (0x740000)
@@ -5387,4 +5389,13 @@ typedef volatile struct {
 #define BCM4387_SSSR_DUMP_AXI_SCAN		0xE9400000u
 #define BCM4387_SSSR_DUMP_SCAN_SIZE		32768u
 
-#endif	/* _SBCHIPC_H */
+#ifdef BL_RAM_BOOT
+#define SIG_FILE_DOWNLOAD_ADDR                  0x24D000
+#else
+#define SIG_FILE_DOWNLOAD_ADDR                  0x1C0000
+#endif /* BL_RAM_BOOT */
+/* BL SYNC */
+#define BL_CONS_ADDR_REG_43711                  0x180000d8
+#define BL_CONS_ADDR_REG                        0x180021B4
+#define SEC_H2D_REG_ADDR			0x180021B8
+#endif /* _SBCHIPC_H */

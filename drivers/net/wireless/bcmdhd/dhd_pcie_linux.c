@@ -2051,11 +2051,12 @@ int dhdpcie_init(struct pci_dev *pdev)
 		}
 
 #if defined(BCM_REQUEST_FW)
-		if (dhd_bus_download_firmware(bus, osh, NULL, NULL) < 0) {
+		if (dhd_bus_download_firmware(bus, osh, NULL, NULL, NULL) < 0) {
 		DHD_ERROR(("%s: failed to download firmware\n", __FUNCTION__));
 		}
 		bus->nv_path = NULL;
 		bus->fw_path = NULL;
+		bus->sig_path = NULL;
 #endif /* BCM_REQUEST_FW */
 
 		/* set private data for pci_dev */

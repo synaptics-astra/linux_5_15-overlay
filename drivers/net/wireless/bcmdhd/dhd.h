@@ -3104,7 +3104,11 @@ extern uint dhd_force_tx_queueing;
 #define WIFI_TURNON_DELAY		DEFAULT_WIFI_TURNON_DELAY
 #endif /* WIFI_TURNON_DELAY */
 
+#ifdef DHD_FW_LOG_SUPPORT
+#define DEFAULT_DHD_WATCHDOG_INTERVAL_MS	5 /* msec */
+#else // DHD_FW_LOG_SUPPORT
 #define DEFAULT_DHD_WATCHDOG_INTERVAL_MS	10 /* msec */
+#endif // DHD_FW_LOG_SUPPORT
 #ifndef CUSTOM_DHD_WATCHDOG_MS
 #define CUSTOM_DHD_WATCHDOG_MS			DEFAULT_DHD_WATCHDOG_INTERVAL_MS
 #endif /* DEFAULT_DHD_WATCHDOG_INTERVAL_MS */
@@ -3413,6 +3417,11 @@ extern int
 concate_revision(struct dhd_bus *bus, char *fwpath, char *nvpath);
 #endif /* SUPPORT_MULTIPLE_REVISION */
 void dhd_bus_update_fw_nv_path(struct dhd_bus *bus, char *pfw_path, char *pnv_path);
+void dhd_bus_update_clm_path(struct dhd_bus *bus, char *pclm_path);
+int dhd_bus_clm_load_from_fw(struct dhd_bus *bus);
+#ifdef FW_SIGNATURE
+void dhd_bus_update_fw_sig_path(struct dhd_bus *bus, char *psig_path);
+#endif /* FW_SIGNATURE */
 void dhd_set_bus_state(void *bus, uint32 state);
 
 /* Remove proper pkts(either one no-frag pkt or whole fragmented pkts) */
@@ -3664,6 +3673,157 @@ typedef struct wl_evt_pport {
 	void **data_ptr;
 	void *raw_event;
 } wl_evt_pport_t;
+
+/* Meta Data Structure */
+
+#define METADATA_V1	0x1
+#define METADATA_STRUCT_VERSION	METADATA_V1
+
+#define METADATA_LEN		4
+#define METADATA_VER_LEN	1
+#define METADATA_JUMP_VALUE_LEN	3
+#define METADATA_TLV_TYPE_LEN	2
+#define METADATA_TLV_LEN_LEN	2
+#define METADATA_TLV_SUBVER_LEN	1
+#define METADATA_TLV_VER_LEN	2
+#define METADATA_END		0x0
+#define METADATA_HDR_LEN	(METADATA_LEN + METADATA_VER_LEN + METADATA_JUMP_VALUE_LEN)
+
+#define MAX_CHIPID_LEN		10
+
+#define MAX_CHIP_CONTENT	1
+#define MAX_EXCL_MEM_CONTENT	3
+#define MAX_STARTUPLOC_CONTENT	1
+#define MAX_NVRAM_CONTENT	3
+#define MAX_FW_DL_CONTENT	3
+#define MAX_FW_DL_SECTION	2
+#define MAX_TAG_INFO_LEN	300
+#define METADATA_TLV_FW_SECTION_NUM_LEN	2
+
+#define SIG_HEADER_LEN		4
+#define SIG_SIZE_LEN		2
+
+typedef struct m_chip_tlv_v1_h
+{
+	bool	present;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	char	chip_id[MAX_CHIPID_LEN];
+} m_chip_tlv_v1_t;
+
+typedef struct m_excl_mem_tlv_v1_h
+{
+	bool	present;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	mem_start;
+	uint64	mem_end;
+	uint64	mem_size;
+} m_excl_mem_tlv_v1_t;
+
+typedef struct m_startuploc_tlv_v1_h
+{
+	bool	present;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	addr;
+} m_startuploc_tlv_v1_t;
+
+typedef struct m_nvram_tlv_v1_h
+{
+	bool	present;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	nvram_start;
+	uint64	nvram_end;
+	uint64	nvram_max_size;
+} m_nvram_tlv_v1_t;
+
+typedef struct m_cons_addr_tlv_v1_h
+{
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	cons_start;
+} m_cons_addr_tlv_v1_t;
+
+typedef struct m_fw_dl_tlv_v1_h
+{
+	bool	enabled;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	fw_sec_num;
+	uint64	dl_start[MAX_FW_DL_SECTION];
+	uint64	dl_end[MAX_FW_DL_SECTION];
+	uint64	dl_size[MAX_FW_DL_SECTION];
+} m_fw_dl_tlv_v1_t;
+
+typedef struct m_tag_info_v1_h
+{
+	bool present;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	addr;
+} m_tag_info_tlv_v1_t;
+
+typedef struct m_sign_file_tlv_v1_h
+{
+	bool present;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	sign_addr;
+} m_sign_file_tlv_v1_t;
+
+typedef struct m_clm_blob_tlv_v1_h
+{
+	bool present;
+	uint16	type;
+	uint16	len;
+	uint16	ver;
+	uint64	addr;
+} m_clm_blob_tlv_v1_t;
+
+typedef struct metadata_h
+{
+	bool	enabled;
+	uint32	jump_value;
+	uint8	version;
+	m_chip_tlv_v1_t		chip_detail;
+	m_excl_mem_tlv_v1_t	excl_mem;
+	m_startuploc_tlv_v1_t	startup_loc;
+	m_nvram_tlv_v1_t	nvram_loc;
+	m_cons_addr_tlv_v1_t    cons_addr;
+	m_fw_dl_tlv_v1_t        fw_dl_loc;
+	m_tag_info_tlv_v1_t	tag_info;
+	m_clm_blob_tlv_v1_t	clm_blob_loc;
+	m_sign_file_tlv_v1_t	sign_file;
+} metadata_t;
+
+enum metadata_version
+{
+	METADATA_VERSION_1 = 1,
+	METADATA_VERSION_2
+};
+
+enum metadata_type
+{
+	CHIP_DETAILS = 1,
+	EXCL_MEM_LOCATION,
+	STARTUP_LOCATION,
+	NVRAM_LOCATION,
+	CONS_ADDR,
+	FW_DL_LOCATION,
+	TAG_INFO_LOCATION,
+	CLM_BLOB_LOCATION,
+	SIGNATURE_FILE
+};
 
 extern void *dhd_pub_shim(dhd_pub_t *dhd_pub);
 #ifdef DHD_FW_COREDUMP

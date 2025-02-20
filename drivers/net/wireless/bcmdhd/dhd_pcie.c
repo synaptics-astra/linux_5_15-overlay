@@ -106,6 +106,7 @@
 
 #include <dngl_rtlv.h>
 #if defined(FW_SIGNATURE)
+#include <dngl_rtlv.h>
 #include <bcm_fwsign.h>
 #endif /* FW_SIGNATURE */
 
@@ -200,6 +201,11 @@ bool h2d_phase = 0;
 bool force_trap_bad_h2d_phase = 0;
 
 int dhd_dongle_ramsize;
+
+#if defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT)
+extern uint32 dngl_console_addr;
+#endif /* defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT) */
+
 struct dhd_bus *g_dhd_bus = NULL;
 #ifdef DNGL_AXI_ERROR_LOGGING
 static void dhd_log_dump_axi_error(uint8 *axi_err);
@@ -229,13 +235,18 @@ static int dhdpcie_download_firmware(dhd_bus_t *bus, osl_t *osh);
 #if defined(FW_SIGNATURE)
 static int dhdpcie_bus_download_fw_signature(dhd_bus_t *bus, bool *do_write);
 static int dhdpcie_bus_download_ram_bootloader(dhd_bus_t *bus);
+#if defined(BL_MEMINFO_REGN)
 static int dhdpcie_bus_write_fws_status(dhd_bus_t *bus);
 static int dhdpcie_bus_write_fws_mem_info(dhd_bus_t *bus);
+#endif /* BL_MEMINFO_REGN */
 static int dhdpcie_bus_write_fwsig(dhd_bus_t *bus, char *fwsig_path, char *nvsig_path);
 static int dhdpcie_download_rtlv_end(dhd_bus_t *bus);
 static int dhdpcie_bus_save_download_info(dhd_bus_t *bus, uint32 download_addr,
 	uint32 download_size, const char *signature_fname,
 	const char *bloader_fname, uint32 bloader_download_addr);
+#ifdef BL_SIM_OTP
+static int dhdpcie_download_otp_file(dhd_bus_t *bus, char *path);
+#endif /* BL_SIM_OTP */
 #endif /* FW_SIGNATURE */
 
 static int dhdpcie_bus_write_vars(dhd_bus_t *bus);
@@ -3535,13 +3546,15 @@ dhd_get_chiprev(struct dhd_bus *bus)
  * @return BCME_OK on success
  */
 int
-dhd_bus_download_firmware(struct dhd_bus *bus, osl_t *osh,
-                          char *pfw_path, char *pnv_path)
+dhd_bus_download_firmware(struct dhd_bus *bus, osl_t *osh, char *pfw_path,
+                          char *pnv_path, char *psig_path, char *pboot_path,
+                          uint32 otp_addr, char *pclm_path)
 {
 	int ret;
 
 	bus->fw_path = pfw_path;
 	bus->nv_path = pnv_path;
+	strlcpy(bus->fwsig_filename, psig_path, sizeof(bus->fwsig_filename));
 
 #if defined(SUPPORT_MULTIPLE_REVISION)
 	if (concate_revision(bus, bus->fw_path, bus->nv_path) != 0) {
@@ -3568,17 +3581,35 @@ dhd_bus_download_firmware(struct dhd_bus *bus, osl_t *osh,
 	dhd_set_blob_support(bus->dhd, bus->fw_path);
 #endif /* DHD_BLOB_EXISTENCE_CHECK */
 
-	DHD_ERROR(("%s: firmware path=%s, nvram path=%s\n",
-		__FUNCTION__, bus->fw_path, bus->nv_path));
+	DHD_ERROR(("%s: firmware path=%s, nvram path=%s sig path:%s\n",
+		__FUNCTION__, bus->fw_path, bus->nv_path, bus->fwsig_filename));
+
+#ifdef BL_RAM_BOOT
+	strlcpy(bus->bootloader_filename, pboot_path, sizeof(bus->bootloader_filename));
+	DHD_ERROR(("%s:: boot path %s\n", __FUNCTION__, bus->bootloader_filename));
+#endif /* BL_RAM_BOOT */
+#ifdef BL_SIM_OTP
+	bus->otp_addr = otp_addr;
+	DHD_ERROR(("%s:: otp addr 0x%04x\n", __FUNCTION__, bus->otp_addr));
+#endif /* BL_SIM_OTP */
+	strlcpy(bus->clm_filename, pclm_path, sizeof(bus->clm_filename));
+	bus->clm_addr = 0;
 #if defined(LINUX) || defined(linux)
 	dhdpcie_dump_resource(bus);
 #endif /* LINUX || linux */
 
-	if (CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) {
+	if ((CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) ||
+		(CHIPID(bus->sih->chip) == BCM43710_CHIP_ID)) {
 		si_pmu_43711a0_udr_war(bus->sih);
 	}
 
 	ret = dhdpcie_download_firmware(bus, osh);
+
+#if defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT)
+	if (dngl_console_addr) {
+		bus->console_addr = dngl_console_addr;
+	}
+#endif /* defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT) */
 
 	return ret;
 }
@@ -4428,6 +4459,132 @@ err:
 #endif /* BCM_ROUTER_DHD */
 	return bcmerror;
 } /* _dhdpcie_download_firmware */
+
+#if defined(BL_CONS_LOG)
+
+static void
+bl_console_register(struct dhd_bus *bus)
+{
+	switch ((uint16)bus->sih->chip) {
+	case BCM43711_CHIP_ID:
+	case BCM43710_CHIP_ID:
+		bus->bl_cons_addr_reg = BL_CONS_ADDR_REG_43711;
+		break;
+	default:
+		bus->bl_cons_addr_reg = BL_CONS_ADDR_REG;
+		break;
+	}
+}
+
+static int
+dhdpcie_read_bl_cons_log(dhd_bus_t *bus)
+{
+	dhd_timeout_t tmo;
+	uint32 timeout = MAX_READ_TIMEOUT;
+	uint32 cons_addr = 0;
+
+	if (bus->sih == NULL) {
+		if (bus->dhd && bus->dhd->dongle_reset) {
+			DHD_ERROR(("%s: Dongle is in reset state\n", __FUNCTION__));
+			return BCME_NOTREADY;
+		} else {
+			ASSERT(bus->dhd);
+			ASSERT(bus->sih);
+			DHD_ERROR(("%s: The address of sih is invalid\n", __FUNCTION__));
+			return BCME_ERROR;
+		}
+	}
+
+	if (bus->fwsig_filename[0] == 0)
+		return BCME_OK;
+
+	/* read bootrom console address */
+	dhd_timeout_start(&tmo, timeout);
+	while (!dhd_timeout_expired(&tmo)) {
+		if (cons_addr == 0) {
+			int ret = BCME_OK;
+
+			ret =  dhdpcie_bus_membytes(bus, FALSE, bus->bl_cons_addr_reg,
+				(uint8 *)&cons_addr, sizeof(cons_addr));
+			if (ret != BCME_OK) {
+				DHD_ERROR(("%s: error %d on reading %zu membytes at 0x%08x\n",
+					__FUNCTION__, ret, sizeof(cons_addr),
+					bus->bl_cons_addr_reg));
+			} else {
+				if (cons_addr != 0) {
+					bus->rd_shared_pass_time = OSL_LOCALTIME_NS();
+					if (cons_addr != 0 && cons_addr != 0xffffffff) {
+						DHD_ERROR(("Total time bootrom c_main to "
+							"Readshared pass took %llu usec ##\n",
+							DIV_U64_BY_U32((bus->rd_shared_pass_time -
+							bus->arm_oor_time), NSEC_PER_USEC)));
+						DHD_ERROR(("%s: BL_CONS_ADDR 0x%x \n",
+							__FUNCTION__, cons_addr));
+					}
+					if (cons_addr == 0xffffffff) {
+						DHD_ERROR(("BOOTROM CONSOLE DONE\n"));
+						return BCME_OK;
+					}
+					bus->console_addr = cons_addr;
+					if (dhdpcie_bus_readconsole(bus) < 0) {
+						DHD_ERROR(("%s: *Warning, read console error,"
+							" disable dconpoll\n", __FUNCTION__));
+						/* On error, stop trying */
+						bus->dhd->dhd_console_ms = 1;
+					}
+				}
+			}
+		} else {
+			int bootrom_ret = BCME_OK;
+
+			if (bus->dhd->dhd_console_ms) {
+				int ret = dhdpcie_bus_readconsole(bus);
+				if (ret < 0) {
+					DHD_ERROR(("%s: *Warning, read console error(%d),"
+						" disable dconpoll\n", __FUNCTION__, ret));
+					bus->dhd->dhd_console_ms = 1; /* On error, stop trying */
+				}
+			}
+			bootrom_ret =  dhdpcie_bus_membytes(bus, FALSE, bus->bl_cons_addr_reg,
+				(uint8 *)&cons_addr, sizeof(cons_addr));
+			if (bootrom_ret != BCME_OK) {
+				DHD_ERROR(("%s: error %d on reading %zu membytes at 0x%08x\n",
+					__FUNCTION__, bootrom_ret,
+					sizeof(cons_addr), bus->bl_cons_addr_reg));
+				return BCME_OK;
+			} else {
+				/* bootloader complete the verification,
+				 * fill console address 0xffffffff.
+				 * host driver should stop polling
+				 */
+				if (cons_addr == 0xffffffff) {
+					bus->rd_sboot_stats_time = OSL_LOCALTIME_NS();
+					DHD_ERROR(("BOOTROM CONSOLE DONE total sboot took "
+						"%llu usec\n",
+						DIV_U64_BY_U32((bus->rd_sboot_stats_time -
+						bus->rd_shared_pass_time), NSEC_PER_USEC)));
+					bus->console_addr = dngl_console_addr;
+					DHD_ERROR(("%s: Update FW Console address %x\n",
+						__FUNCTION__, bus->console_addr));
+					cons_addr = 0x0;
+					dhdpcie_bus_membytes(bus, TRUE, bus->bl_cons_addr_reg,
+						(uint8 *)&cons_addr, sizeof(cons_addr));
+					return BCME_OK;
+				}
+			}
+		}
+	}
+	return BCME_OK;
+}
+#endif /* BL_CONS_LOG */
+
+#if defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT)
+int
+dhd_bus_console_dump(struct dhd_bus *bus)
+{
+	return dhdpcie_bus_readconsole(bus);
+}
+#endif /* defined(DHD_DEBUG) || defined(DHD_FW_LOG_SUPPORT) */
 
 static int
 dhdpcie_bus_readconsole(dhd_bus_t *bus)
@@ -7454,7 +7611,7 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 
 			DHD_INFO(("%s: About to download firmware\n", __FUNCTION__));
 			if (dhd_bus_download_firmware(bus, bus->dhd->osh,
-				bus->fw_path, bus->nv_path) == 0) {
+				bus->fw_path, bus->nv_path, bus->sig_path, bus->boot_path) == 0) {
 
 				bcmerror = dhd_bus_init((dhd_pub_t *) bus->dhd, FALSE);
 				if (bcmerror == BCME_OK) {
@@ -9711,9 +9868,20 @@ dhdpcie_bus_download_state(dhd_bus_t *bus, bool enter)
 			}
 
 #if defined(FW_SIGNATURE)
-			if ((bcmerror = dhdpcie_bus_download_fw_signature(bus, &do_wr_flops))
-				!= BCME_OK) {
-				goto fail;
+			/* Condition for entering secure boot mode is modified, as read to
+			 * MPU control register by host driver is protected when secure otp bit
+			 * SDIO_RD_NONSECURE is set. Hence, presence of signature file is
+			 * considered chip in SECURE mode
+			 */
+			if (bus->fwsig_filename[0] != 0) {
+				DHD_ERROR(("%s: Signature File %s present "
+						"Entering Secure Boot Mode \n",
+						__FUNCTION__, bus->fwsig_filename));
+				if ((bcmerror =
+					dhdpcie_bus_download_fw_signature(bus, &do_wr_flops))
+					!= BCME_OK) {
+					goto fail;
+				}
 			}
 #endif /* FW_SIGNATURE */
 
@@ -9728,24 +9896,40 @@ dhdpcie_bus_download_state(dhd_bus_t *bus, bool enter)
 					goto fail;
 				}
 
-				/*
-				 * read address 0 with reset instruction,
-				 * to validate that is not secured
-				 */
-				bcmerror = dhdpcie_bus_membytes(bus, FALSE, 0,
-					(uint8 *)&resetinstr_data, sizeof(resetinstr_data));
-
-				if (resetinstr_data == 0xFFFFFFFF) {
-					DHD_ERROR(("%s: **** FLOPS Vector is secured, "
-						"Signature file is missing! ***\n", __FUNCTION__));
-					bcmerror = BCME_NO_SIG_FILE;
-					goto fail;
-				}
-
 				/* write address 0 with reset instruction */
 				bcmerror = dhdpcie_bus_membytes(bus, TRUE, 0,
 					(uint8 *)&bus->resetinstr, sizeof(bus->resetinstr));
-				/* now remove reset and halt and continue to run CA7 */
+
+				if (bcmerror == BCME_OK) {
+					/*
+					 * read address 0 with reset instruction,
+					 * to validate that is not secured
+					 */
+					bcmerror = dhdpcie_bus_membytes(bus, FALSE, 0,
+						(uint8 *)&resetinstr_data, sizeof(resetinstr_data));
+
+					if (bcmerror != BCME_OK) {
+						DHD_ERROR(("WARNING: ROM protect bit set or "
+							"PCIe error. Ignore and proceed\n"));
+						bcmerror = BCME_OK;
+					} else if (resetinstr_data != bus->resetinstr) {
+						DHD_ERROR(("%s: Failed to write 0x%08x to addr 0\n",
+							__FUNCTION__, bus->resetinstr));
+						DHD_ERROR(("%s: Contents of addr 0 is 0x%08x, "
+							"Check if Vector protect is set\n",
+							__FUNCTION__, resetinstr_data));
+						bcmerror = BCME_ERROR;
+						goto fail;
+					}
+					if (resetinstr_data == 0xFFFFFFFF) {
+						DHD_ERROR(("%s: **** FLOPS Vector is secured, "
+							"Signature file is missing! ***\n",
+							__FUNCTION__));
+						bcmerror = BCME_ERROR;
+						goto fail;
+					}
+				}
+
 			}
 		} else if (!si_setcore(bus->sih, ARMCR4_CORE_ID, 0)) {
 			if (!(si_setcore(bus->sih, SOCRAM_CORE_ID, 0))) {
@@ -9807,9 +9991,20 @@ dhdpcie_bus_download_state(dhd_bus_t *bus, bool enter)
 			}
 
 #if defined(FW_SIGNATURE)
-			if ((bcmerror = dhdpcie_bus_download_fw_signature(bus, &do_wr_flops))
-				!= BCME_OK) {
-				goto fail;
+			/* Condition for entering secure boot mode is modified, as read to
+			 * MPU control register by host driver is protected when secure otp bit
+			 * SDIO_RD_NONSECURE is set. Hence, presence of signature file is
+			 * considered chip in SECURE mode
+			 */
+			if (bus->fwsig_filename[0] != 0) {
+				DHD_ERROR(("%s: Signature File %s present "
+						"Entering Secure Boot Mode \n",
+						__FUNCTION__, bus->fwsig_filename));
+				if ((bcmerror =
+					dhdpcie_bus_download_fw_signature(bus, &do_wr_flops))
+					!= BCME_OK) {
+					goto fail;
+				}
 			}
 #endif /* FW_SIGNATURE */
 			if (do_wr_flops) {
@@ -9823,35 +10018,28 @@ dhdpcie_bus_download_state(dhd_bus_t *bus, bool enter)
 					goto fail;
 				}
 
-				/*
-				 * read address 0 with reset instruction,
-				 * to validate that is not secured
-				 */
-				bcmerror = dhdpcie_bus_membytes(bus, FALSE, 0,
-					(uint8 *)&resetinstr_data, sizeof(resetinstr_data));
-
-				if (resetinstr_data == 0xFFFFFFFF) {
-					DHD_ERROR(("%s: **** FLOPS Vector is secured, "
-						"Signature file is missing! ***\n", __FUNCTION__));
-					bcmerror = BCME_NO_SIG_FILE;
-					goto fail;
-				}
-
 				/* write address 0 with reset instruction */
 				bcmerror = dhdpcie_bus_membytes(bus, TRUE, 0,
 					(uint8 *)&bus->resetinstr, sizeof(bus->resetinstr));
 
 				if (bcmerror == BCME_OK) {
-					uint32 tmp;
-
+					/* verify write - fails when ROM protect bit is set */
 					bcmerror = dhdpcie_bus_membytes(bus, FALSE, 0,
-					                                (uint8 *)&tmp, sizeof(tmp));
-
-					if (bcmerror == BCME_OK && tmp != bus->resetinstr) {
+						(uint8 *)&resetinstr_data, sizeof(resetinstr_data));
+					if (bcmerror != BCME_OK) {
+						DHD_ERROR(("WARNING: ROM protect bit set or "
+							"SDIO error. Ignore and proceed\n"));
+						bcmerror = BCME_OK;
+					} else if (resetinstr_data != bus->resetinstr) {
 						DHD_ERROR(("%s: Failed to write 0x%08x to addr 0\n",
-						          __FUNCTION__, bus->resetinstr));
-						DHD_ERROR(("%s: contents of addr 0 is 0x%08x\n",
-						          __FUNCTION__, tmp));
+							__FUNCTION__, bus->resetinstr));
+						bcmerror = BCME_ERROR;
+						goto fail;
+					}
+					if (resetinstr_data == 0xFFFFFFFF) {
+						DHD_ERROR(("%s: **** FLOPS Vector is secured, "
+							"Signature file is missing! ***\n",
+							__FUNCTION__));
 						bcmerror = BCME_ERROR;
 						goto fail;
 					}
@@ -9899,9 +10087,15 @@ dhdpcie_bus_download_fw_signature(dhd_bus_t *bus, bool *do_write)
 		bus->dongle_ram_base, bus->ramtop_addr));
 
 	if (bus->fwsig_filename[0] == 0) {
-		DHD_INFO(("%s: missing signature file\n", __FUNCTION__));
+		DHD_ERROR(("%s: missing signature file\n", __FUNCTION__));
+		bcmerror = BCME_NOTFOUND;
 		goto exit;
 	}
+
+#ifdef BL_RAM_BOOT
+	if (bus->bootloader_filename[0] != 0)
+		bus->bootloader_addr = ARMCR4_RAM_BOOTLOADER;
+#endif /* BL_RAM_BOOT */
 
 	/* Write RAM Bootloader to TCM if requested */
 	if ((bcmerror = dhdpcie_bus_download_ram_bootloader(bus))
@@ -9919,6 +10113,12 @@ dhdpcie_bus_download_fw_signature(dhd_bus_t *bus, bool *do_write)
 		goto exit;
 	}
 
+#ifdef BL_SIM_OTP
+	/* Write simulation OTP */
+	dhdpcie_download_otp_file(bus, "./test_otp.bin");
+#endif /* BL_SIM_OTP */
+
+#if defined(BL_MEMINFO_REGN)
 	/* Write FW signature verification status rTLV to TCM */
 	if ((bcmerror = dhdpcie_bus_write_fws_status(bus)) != BCME_OK) {
 		DHD_ERROR(("%s: could not write FWinfo to TCM, err %d\n",
@@ -9932,6 +10132,7 @@ dhdpcie_bus_download_fw_signature(dhd_bus_t *bus, bool *do_write)
 			__FUNCTION__, bcmerror));
 		goto exit;
 	}
+#endif /* BL_MEMINFO_REGN */
 
 	/* Write a end-of-TLVs marker to TCM */
 	if ((bcmerror = dhdpcie_download_rtlv_end(bus)) != BCME_OK) {
@@ -10080,6 +10281,7 @@ dhdpcie_download_rtlv_end(dhd_bus_t *bus)
 	return dhdpcie_download_rtlv(bus, DNGL_RTLV_TYPE_END_MARKER, 0, NULL);
 }
 
+#if defined(BL_MEMINFO_REGN)
 /* Write the FW signature verification status to dongle memory */
 static int
 dhdpcie_bus_write_fws_status(dhd_bus_t *bus)
@@ -10128,6 +10330,7 @@ dhdpcie_bus_write_fws_mem_info(dhd_bus_t *bus)
 
 	return ret;
 } /* dhdpcie_bus_write_fws_mem_info */
+#endif /* BL_MEMINFO_REGN */
 
 /* Download a bootloader image to dongle RAM */
 static int
@@ -10176,10 +10379,25 @@ dhdpcie_bus_save_download_info(dhd_bus_t *bus, uint32 download_addr,
 	 * of chips, in which debug cell can't be initialized before ARM CPU
 	 * start
 	 */
-	bus->gdb_proxy_bootloader_mode = bus->fwsig_filename[0] != 0;
+	bus->gdb_proxy_bootloader_mode =
+		(bus->fwsig_filename[0] != 0) && (bus->bootloader_filename[0] == 0);
 #endif /* GDB_PROXY */
 	return BCME_OK;
 } /* dhdpcie_bus_save_download_info */
+
+static void
+sig_file_download_addr(struct dhd_bus *bus)
+{
+	switch ((uint16)bus->sih->chip) {
+	case BCM4612_CHIP_ID:
+	case BCM43711_CHIP_ID:
+	case BCM43710_CHIP_ID:
+		bus->ramtop_addr = SIG_FILE_DOWNLOAD_ADDR;
+		break;
+	default:
+		break;
+	}
+}
 
 /* Read a small binary file and write it to the specified socram dest address */
 static int
@@ -10226,6 +10444,11 @@ dhdpcie_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 		goto exit;
 	}
 
+	sig_file_download_addr(bus);
+#ifdef BL_CONS_LOG
+	bl_console_register(bus);
+#endif /* BL_CONS_LOG */
+
 	/* Write the src buffer as a rTLV to the dongle */
 	bcmerror = dhdpcie_download_rtlv(bus, type, dest_size, srcbuf);
 
@@ -10260,6 +10483,78 @@ exit:
 	}
 	return bcmerror;
 } /* dhdpcie_bus_write_fwsig */
+
+#ifdef BL_SIM_OTP
+static int
+dhdpcie_download_otp_file(dhd_bus_t *bus, char *path)
+{
+	int bcmerror = BCME_OK;
+	void *filep = NULL;
+	uint8 *srcbuf = NULL;
+	int srcsize = 0;
+	int len;
+	uint32 dest_addr = 0;	/* dongle RAM dest address */
+	uint32 dest_size = 0;   /* dongle RAM dest size */
+
+	if (path == NULL || path[0] == '\0') {
+		DHD_ERROR(("%s: no file\n", __FUNCTION__));
+		bcmerror = BCME_NOTFOUND;
+		goto exit;
+	}
+
+	/* Open file, get size */
+	filep = dhd_os_open_image1(bus->dhd, path);
+	if (filep == NULL) {
+		DHD_ERROR(("%s: error opening file %s\n", __FUNCTION__, path));
+		bcmerror = BCME_NOTFOUND;
+		goto exit;
+	}
+	srcsize = dhd_os_get_image_size(filep);
+	if (srcsize <= 0 || srcsize > MEMBLOCK) {
+		DHD_ERROR(("%s: invalid simulation otp size %u\n", __FUNCTION__, srcsize));
+		bcmerror = BCME_BUFTOOSHORT;
+		goto exit;
+	}
+	dest_size = ROUNDUP(srcsize, 4);
+
+	/* Allocate src buffer, read in the entire file */
+	srcbuf = (uint8 *)MALLOCZ(bus->dhd->osh, dest_size);
+	if (!srcbuf) {
+		bcmerror = BCME_NOMEM;
+		goto exit;
+	}
+	len = dhd_os_get_image_block(srcbuf, srcsize, filep);
+	if (len != srcsize) {
+		DHD_ERROR(("%s: dhd_os_get_image_block failed (%d)\n", __FUNCTION__, len));
+		bcmerror = BCME_BADLEN;
+		goto exit;
+	}
+
+	/* 4612 simulation otp address */
+	/* Write the value block */
+	if (dest_size > 0) {
+		dest_addr = bus->otp_addr;
+		DHD_ERROR(("%s: writing %d membytes to 0x%08x\n",
+			__FUNCTION__, dest_size, dest_addr));
+		bcmerror = dhdpcie_bus_membytes(bus, TRUE, dest_addr, srcbuf, dest_size);
+		if (bcmerror) {
+			DHD_ERROR(("%s: error %d on writing %d membytes to 0x%08x\n",
+				__FUNCTION__, bcmerror, dest_size, dest_addr));
+			goto exit;
+		}
+	}
+
+exit:
+	if (filep) {
+		dhd_os_close_image1(bus->dhd, filep);
+	}
+	if (srcbuf) {
+		MFREE(bus->dhd->osh, srcbuf, dest_size);
+	}
+
+	return bcmerror;
+} /* dhdpcie_download_otp_file */
+#endif /* BL_SIM_OTP */
 
 /* Dump secure firmware status. */
 static int
@@ -10330,6 +10625,15 @@ dhd_bus_dump_fws(dhd_bus_t *bus, struct bcmstrbuf *strbuf)
 	return (err);
 }
 #endif /* FW_SIGNATURE */
+
+int
+dhd_bus_clm_load_from_fw(struct dhd_bus *bus)
+{
+	if (bus->clm_addr)
+		return TRUE;
+	else
+		return FALSE;
+}
 
 /* Write nvram data to the top of dongle RAM, ending with a size in # of 32-bit words */
 static int
@@ -13249,6 +13553,9 @@ int dhd_bus_init(dhd_pub_t *dhdp, bool enforce_mutex)
 	bus->reg = si_setcore(bus->sih, PCIE2_CORE_ID, 0);
 	ASSERT(bus->reg != NULL);
 
+#if defined(BL_CONS_LOG)
+	dhdpcie_read_bl_cons_log(bus);
+#endif /* BL_CONS_LOG */
 	/* before opening up bus for data transfer, check if shared are is intact */
 	ret = dhdpcie_readshared(bus);
 	if (ret < 0) {

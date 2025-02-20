@@ -162,6 +162,8 @@ void sdioh_sdmmc_card_enable_func_f3(sdioh_info_t *sd, struct sdio_func *func)
 }
 #endif /* defined (BT_OVER_SDIO) */
 
+void  sdmmc_set_timing(sdioh_info_t *sd, uint8 timing);
+uint8 sdmmc_get_timing(sdioh_info_t *sd);
 void  sdmmc_set_clock_rate(sdioh_info_t *sd, uint hz);
 uint  sdmmc_get_clock_rate(sdioh_info_t *sd);
 void  sdmmc_set_clock_divisor(sdioh_info_t *sd, uint sd_div);
@@ -247,6 +249,13 @@ sdioh_attach(osl_t *osh, struct sdio_func *func)
 #if defined(BT_OVER_SDIO)
 	sd->func[3] = NULL;
 #endif /* defined (BT_OVER_SDIO) */
+
+	if ((func->device == BCM43012_CHIP_ID)) {
+		sdmmc_set_timing(sd, MMC_TIMING_UHS_SDR50);
+		sdmmc_set_clock_rate(sd, 50*1000*1000);
+		/* Save the device ID for Wi-Fi reset next time */
+		sd->func[0]->device = func->device;
+	}
 
 	sd->num_funcs = 2;
 	sd->sd_blockmode = TRUE;
@@ -1486,6 +1495,11 @@ sdioh_start(sdioh_info_t *sd, int stage)
 			sd->use_client_ints = TRUE;
 			sd->client_block_size[0] = 64;
 
+			if ((sd->func[0]->device == BCM43012_CHIP_ID)) {
+				sdmmc_set_timing(sd, MMC_TIMING_UHS_SDR50);
+				sdmmc_set_clock_rate(sd, 50*1000*1000);
+			}
+
 			if (sd->func[1]) {
 				/* Claim host controller */
 				sdio_claim_host(sd->func[1]);
@@ -1600,6 +1614,29 @@ SDIOH_API_RC
 sdioh_gpio_init(sdioh_info_t *sd)
 {
 	return SDIOH_API_RC_FAIL;
+}
+
+uint8
+sdmmc_get_timing(sdioh_info_t *sd)
+{
+	struct sdio_func *sdio_func = sd->func[0];
+	struct mmc_host *host = sdio_func->card->host;
+	return host->ios.timing;
+}
+
+void
+sdmmc_set_timing(sdioh_info_t *sd, uint8 timing)
+{
+	struct sdio_func *sdio_func = sd->func[0];
+	struct mmc_host *host = sdio_func->card->host;
+	struct mmc_ios *ios = &host->ios;
+
+	mmc_host_clk_hold(host);
+	DHD_INFO(("%s: Before change: sd current timing is %u\n", __FUNCTION__, ios->timing));
+	ios->timing = timing;
+	host->ops->set_ios(host, ios);
+	DHD_ERROR(("%s: After change: sd timing is %u\n", __FUNCTION__, ios->timing));
+	mmc_host_clk_release(host);
 }
 
 uint

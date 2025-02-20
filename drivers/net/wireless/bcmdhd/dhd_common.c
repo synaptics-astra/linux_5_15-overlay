@@ -11829,6 +11829,7 @@ static chip_name_map_t chip_name_map[] = {
 	{BCM4382_CHIP_ID,  0x1, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
 	{BCM4382_CHIP_ID,  0x2, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
 	{BCM4382_CHIP_ID,  0x3, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
+	{BCM4612_CHIP_ID,  0x1, "fw_sd_bcm4612.bin",  "bcmdhd_sd_4612.cal",   "bcmdhd_clm_4612.blob"},
 #endif
 };
 

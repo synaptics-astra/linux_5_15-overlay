@@ -98,6 +98,10 @@ typedef struct dhd_info {
 #ifdef DHD_UCODE_DOWNLOAD
 	char uc_path[PATH_MAX];	/* path to ucode image */
 #endif /* DHD_UCODE_DOWNLOAD */
+	char clm_path[PATH_MAX];	/**< path to CLM data */
+	char sig_path[PATH_MAX];	/* path to signature file */
+	char boot_path[PATH_MAX];	/* path to boot */
+	uint32 otp_addr;		/* otp address */
 
 	/* serialize dhd iovars */
 	struct mutex dhd_iovar_mutex;
