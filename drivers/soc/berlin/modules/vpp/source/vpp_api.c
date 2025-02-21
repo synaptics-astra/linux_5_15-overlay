@@ -7,7 +7,6 @@
 #include "hal_vpp_wrap.h"
 #include "avio_sub_module.h"
 #include "vpp_res_info.h"
-#include "hal_mipi_wrap.h"
 
 #include "linux/delay.h"
 
@@ -435,17 +434,6 @@ void __weak wrap_VPP_DeInit_Recovery(void)
 	return;
 }
 
-int __weak wrap_mipi_initialize(struct device *dev,
-				vpp_config_params vpp_config_param)
-{
-	return 0;
-}
-
-void __weak wrap_mipi_deinit(void)
-{
-	return;
-}
-
 int MV_VPP_Init(VPP_MEM_LIST *shm_list, vpp_config_params vpp_config_params)
 {
 	int res = 0;
@@ -463,9 +451,6 @@ int MV_VPP_Init(VPP_MEM_LIST *shm_list, vpp_config_params vpp_config_params)
 		res = wrap_VPP_Init_Recovery(shm_list, is_ampless_boot(), vpp_config_params);
 
 		if (!res)
-			res = wrap_mipi_initialize(shm_list->dev, vpp_config_params);
-
-		if (!res)
 			VPP_CreateISRTask();
 	} else {
 		pr_info("MV_VPP_Init - Normal - libvpp.ta\n");
@@ -473,16 +458,6 @@ int MV_VPP_Init(VPP_MEM_LIST *shm_list, vpp_config_params vpp_config_params)
 	}
 
 	return res;
-}
-
-int MV_VPP_MIPI_Suspend(void)
-{
-	return wrap_mipi_suspend();
-}
-
-int MV_VPP_MIPI_Resume(void)
-{
-	return wrap_mipi_resume();
 }
 
 void MV_VPP_Deinit(void)
@@ -495,7 +470,6 @@ void MV_VPP_Deinit(void)
 		wrap_VPP_DeInit_Recovery();
 	}
 
-	wrap_mipi_deinit();
 	wrap_MV_VPP_DeInit();
 }
 
@@ -539,5 +513,3 @@ EXPORT_SYMBOL(MV_VPP_GetResInfo);
 EXPORT_SYMBOL(MV_VPP_GetDispOutParams);
 EXPORT_SYMBOL(MV_VPP_UpdatePlaneInfo);
 EXPORT_SYMBOL(MV_VPP_GetPlaneInfo);
-EXPORT_SYMBOL(MV_VPP_MIPI_Suspend);
-EXPORT_SYMBOL(MV_VPP_MIPI_Resume);
