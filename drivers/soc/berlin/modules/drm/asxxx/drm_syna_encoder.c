@@ -194,6 +194,9 @@ static void syna_encoder_helper_enable(struct drm_encoder *encoder)
 
 	if(dev_priv->connector[crtc_index] && dev_priv->panel[crtc_index]) {
 		drm_panel_enable(dev_priv->panel[crtc_index]);
+
+		if(encoder->encoder_type == DRM_MODE_ENCODER_DSI)
+			dsi_host_shutdown(0);
 	}
 }
 
@@ -204,6 +207,9 @@ static void syna_encoder_helper_disable(struct drm_encoder *encoder)
 
 	if(dev_priv->connector[crtc_index] && dev_priv->panel[crtc_index]) {
 		drm_panel_disable(dev_priv->panel[crtc_index]);
+
+		if(encoder->encoder_type == DRM_MODE_ENCODER_DSI)
+			dsi_host_shutdown(1);
 	}
 }
 

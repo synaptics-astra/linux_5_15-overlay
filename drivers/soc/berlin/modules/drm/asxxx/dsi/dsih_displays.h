@@ -33,4 +33,6 @@ int dsi_panel_send_cmd (unsigned int cmdsize, unsigned char *pcmd);
 
 void dsi_register_device (void *mipi);
 
+int dsi_host_shutdown(int shutdown);
+
 #endif	//MIPI_DISPLAYS_H_

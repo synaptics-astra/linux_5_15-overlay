@@ -13,6 +13,15 @@
 #include "dsih_api.h"
 #include "dsih_hal.h"
 #include "dsih_dphy.h"
+#include "dphy_wrap.h"
+#include "avio_memmap.h"
+#include "avioGbl.h"
+
+#define AVIO_GBL_BASE_ADDR  (MEMMAP_AVIO_REG_BASE+  AVIO_MEMMAP_AVIO_GBL_BASE)
+#define MIPI_SRAM_PWR_BASE_ADDR (AVIO_GBL_BASE_ADDR + RA_avioGbl_MIPI_SRAMPWR)
+#define MIPI_SRAM_PWRCTRL_ADDR (MIPI_SRAM_PWR_BASE_ADDR + RA_SRAMPWR_ctrl)
+
+#define MIPI_CTRL_ADDR (AVIO_GBL_BASE_ADDR +  RA_avioGbl_MIPI_CTRL)
 
 static struct mipi_dsi_dev *mipi_dev = NULL;
 
@@ -46,6 +55,44 @@ void copy_dpi_param_changes(dsih_dpi_video_t * from_param,
 	to_param->no_of_chunks = from_param->no_of_chunks;
 	to_param->null_packet_size = from_param->null_packet_size;
 	to_param->dpi_lp_cmd_en = from_param->dpi_lp_cmd_en;
+}
+
+int dsi_host_shutdown(int shutdown)
+{
+	unsigned int mipiSramPwrCtl;
+	unsigned int avioGblMipiCtrl;
+	struct mipi_dsi_dev mipi_init_dev;
+	unsigned int mipi_sram_addr;
+	unsigned int mipi_ctrl_addr;
+
+	if (!mipi_dev)
+		return -1;
+
+	mipi_sram_addr = MIPI_SRAM_PWRCTRL_ADDR;
+	mipi_ctrl_addr = MIPI_CTRL_ADDR;
+
+	ioread32(mipi_sram_addr, &mipiSramPwrCtl);
+	ioread32(mipi_ctrl_addr, &avioGblMipiCtrl);
+
+	/* Control the MIPI sram power, mipiClkg and mipiSysClkg
+	 * during Suspend/Resume.
+	 */
+	if (shutdown) {
+		mipi_dphy_shutdown(&mipi_dev->phy, 1);
+		mipi_dsih_close(mipi_dev);
+
+		iowrite32(mipi_ctrl_addr, avioGblMipiCtrl  & ~0x03);
+		iowrite32(mipi_sram_addr, mipiSramPwrCtl | 0x7);
+	} else {
+		iowrite32(mipi_sram_addr, (mipiSramPwrCtl & ~0x7));
+		iowrite32(mipi_ctrl_addr, (avioGblMipiCtrl | 0x03));
+
+		mipi_dphy_shutdown(&mipi_dev->phy, 0);
+		mipi_dsi_init(&mipi_init_dev);
+		dsi_platform_init(mipi_dev, 0, VIDEO_MODE, 4);
+	}
+
+	return 0;
 }
 
 void copy_edpi_param_changes(dsih_cmd_mode_video_t * from_param,
