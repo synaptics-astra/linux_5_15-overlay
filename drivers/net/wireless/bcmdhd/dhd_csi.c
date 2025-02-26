@@ -681,7 +681,8 @@ static int dhd_csi_data_input_revision0(dhd_pub_t *dhdp, const wl_event_msg_t *e
 
 	pEntry->magic_flag = CONST_SYNA_CSI_MAGIC_FLAG;
 	pEntry->version = CONST_SYNA_CSI_COMMON_HEADER_VERSION;
-	if (dhd_bus_chip_id(dhdp) == BCM43711_CHIP_ID) {
+	if ((dhd_bus_chip_id(dhdp) == BCM43711_CHIP_ID) ||
+		(dhd_bus_chip_id(dhdp) == BCM43710_CHIP_ID)) {
 		pEntry->format_type = SYNA_CSI_FORMAT_Q9;
 	} else {
 		pEntry->format_type = SYNA_CSI_FORMAT_Q8;

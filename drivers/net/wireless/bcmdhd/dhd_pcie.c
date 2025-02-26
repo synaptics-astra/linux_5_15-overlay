@@ -933,6 +933,58 @@ dhdpcie_chip_support_msi(dhd_bus_t *bus)
 	}
 }
 
+static void
+dhdpcie_quirks_43711(dhd_bus_t *bus)
+{
+	/* 43711 might need to be informed it supports PME
+	 * generation in case its OTP isn't mentioning it.
+	 */
+	uint16 chipid = (uint16)(-1);
+	struct pci_dev *dev = NULL;
+
+	if (!bus) {
+		return;
+	}
+
+	chipid = dhd_get_chipid(bus);
+	dev = bus->dev;
+
+	if (chipid == (uint16)-1) {
+		DHD_ERROR(("%s chipid=0x%x\n", __FUNCTION__, chipid));
+		return;
+	}
+
+	switch (chipid) {
+		case BCM43711_CHIP_ID:
+		case BCM43710_CHIP_ID:
+		{
+			/* Update device id */
+			/* dhd -i wlan0 membytes  -h 0x180038c0 2 b044 */
+			uint32 addr = PCIE_SR_DEVID;
+			uint16 val = BCM43711_D11AX6E_ID;
+			dhdpcie_bus_membytes(bus, TRUE, addr, (uint8*)&val, sizeof(val));
+			if (dev) {
+				dev->device = BCM43711_D11AX6E_ID;
+			}
+
+			/* Update PME capabilities */
+			/* dhd -i wlan0 membytes  -h 0x180038c8 2 f53f */
+			addr = PCIE_SR_PMC;
+			val = PCIE_SR_PMC_DEFAULT_VAL;
+			dhdpcie_bus_membytes(bus, TRUE, addr, (uint8*)&val, sizeof(val));
+			if (dev) {
+				dev->pme_support |=
+					(1 << PCI_D0)| (1 << PCI_D1)| (1 << PCI_D2)|
+					(1 << PCI_D3hot)|(1 << PCI_D3cold);
+			}
+
+			break;
+		}
+		default:
+			break;
+	}
+}
+
 /**
  * Called once for each hardware (dongle) instance that this DHD manages.
  *
@@ -2283,6 +2335,7 @@ dhdpcie_dongle_attach(dhd_bus_t *bus)
 			bus->dongle_ram_base = CR4_43756_RAM_BASE;
 			break;
 		case BCM43711_CHIP_ID:
+		case BCM43710_CHIP_ID:
 			bus->dongle_ram_base = CR4_43711_RAM_BASE;
 			break;
 		case BCM4376_CHIP_GRPID:
@@ -4431,7 +4484,8 @@ _dhdpcie_download_firmware(struct dhd_bus *bus)
 		goto err;
 	}
 
-	if (CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) {
+	if ((CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) ||
+		(CHIPID(bus->sih->chip) == BCM43710_CHIP_ID)) {
 		si_pmu_43711a0_pll_war(bus->sih);
 	}
 
@@ -9684,7 +9738,8 @@ dhd_apply_d11_war_length(struct  dhd_bus *bus, uint32 len, uint32 d11_lpbk)
 		chipid == BCM43751_CHIP_ID ||
 		chipid == BCM43752_CHIP_ID ||
 		chipid == BCM43756_CHIP_ID ||
-		chipid == BCM43711_CHIP_ID) &&
+		chipid == BCM43711_CHIP_ID ||
+		chipid == BCM43710_CHIP_ID) &&
 		(d11_lpbk != M2M_DMA_LPBK && d11_lpbk != M2M_NON_DMA_LPBK)) {
 			len += 8;
 	}
@@ -13523,6 +13578,17 @@ dhd_fillup_ring_sharedptr_info(dhd_bus_t *bus, ring_info_t *ring_info)
 	}
 } /* dhd_fillup_ring_sharedptr_info */
 
+#if defined(__linux__)
+/*
+ * Add any quirks post bus_init here
+ * This is the state after FW Download and FW readshared success
+ */
+static void dhdpcie_bus_post_init_quirks(dhd_bus_t *bus)
+{
+	dhdpcie_quirks_43711(bus);
+}
+#endif /* __linux__ */
+
 /**
  * Initialize bus module: prepare for communication with the dongle. Called after downloading
  * firmware into the dongle.
@@ -13623,6 +13689,11 @@ int dhd_bus_init(dhd_pub_t *dhdp, bool enforce_mutex)
 	if (dhdp->rx_cpl_lat_capable) {
 		bzero(&dhdp->rxcpl_lat_info, sizeof(rx_cpl_lat_info_t));
 	}
+
+#if defined(__linux__)
+	dhdpcie_bus_post_init_quirks(bus);
+#endif /* __linux__ */
+
 exit:
 	if (MULTIBP_ENAB(bus->sih)) {
 		dhd_bus_pcie_pwr_req_clear(bus);
@@ -13769,6 +13840,7 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 		case BCM43756E_D11AC_ID:
 		case BCM43756E_D11AX_ID:
 		case BCM43711_CHIP_ID:
+		case BCM43710_CHIP_ID:
 		case BCM43711_D11AX6E_ID:
 		case BCM43711_D11AC_ID:
 		case BCM43711_D11AX_ID:

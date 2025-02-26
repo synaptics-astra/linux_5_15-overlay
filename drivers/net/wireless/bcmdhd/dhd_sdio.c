@@ -11863,7 +11863,8 @@ _dhdsdio_download_firmware(struct dhd_bus *bus)
 		goto err;
 	}
 
-	if (CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) {
+	if ((CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) ||
+		(CHIPID(bus->sih->chip) == BCM43710_CHIP_ID)) {
 		si_pmu_43711a0_pll_war(bus->sih);
 	}
 
@@ -12084,7 +12085,8 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 #endif /* OEM_ANDROID */
 			/* Expect app to have torn down any connection before calling */
 			/* WAR: Configuring the UDR10 Regiter */
-			if (CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) {
+			if ((CHIPID(bus->sih->chip) == BCM43711_CHIP_ID) ||
+				(CHIPID(bus->sih->chip) == BCM43710_CHIP_ID)) {
 				si_pmu_43711a0_udr_war(bus->sih);
 			}
 

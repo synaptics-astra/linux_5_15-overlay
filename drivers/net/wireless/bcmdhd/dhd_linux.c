@@ -8437,7 +8437,11 @@ dhd_open(struct net_device *net)
 	dhd_irq_set_affinity(&dhd->pub, cpumask_of(0));
 #endif /* DHD_CONTROL_PCIE_CPUCORE_WIFI_TURNON */
 #if defined(BCMPCIE) && defined(DHDTCPACK_SUPPRESS)
+#ifdef DHDTCPACK_SUPPRESS_DEF_MODE
+		dhd_tcpack_suppress_set(&dhd->pub, DHDTCPACK_SUPPRESS_DEF_MODE);
+#else
 		dhd_tcpack_suppress_set(&dhd->pub, TCPACK_SUP_OFF);
+#endif
 #endif /* BCMPCIE && DHDTCPACK_SUPPRESS */
 #if defined(NUM_SCB_MAX_PROBE)
 		dhd_set_scb_probe(&dhd->pub);
@@ -9215,7 +9219,11 @@ dhd_remove_if(dhd_pub_t *dhdpub, int ifidx, bool need_rtnl_lock)
 #endif /* BCM_ROUTER_DHD && HNDCTF */
 
 #if (defined(DHDTCPACK_SUPPRESS) && defined(BCMPCIE))
+#ifdef DHDTCPACK_SUPPRESS_DEF_MODE
+				dhd_tcpack_suppress_set(dhdpub, DHDTCPACK_SUPPRESS_DEF_MODE);
+#else
 				dhd_tcpack_suppress_set(dhdpub, TCPACK_SUP_OFF);
+#endif /* DHDTCPACK_SUPPRESS_DEF_MODE */
 #endif /* DHDTCPACK_SUPPRESS && BCMPCIE */
 				dhd_unregister_net(ifp->net, need_rtnl_lock);
 			}
@@ -14637,6 +14645,14 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 	}
 #endif /* WBTEXT && RRM_BCNREQ_MAX_CHAN_TIME */
 
+	if ((dhd_bus_chip_id(dhd) == BCM43711_CHIP_ID) ||
+		(dhd_bus_chip_id(dhd) == BCM43710_CHIP_ID)) {
+		wnm_cap = 2000;
+		if (dhd_iovar(dhd, 0, "pm2_sleep_ret", (char *)&wnm_cap, sizeof(wnm_cap), NULL, 0, TRUE) < 0) {
+			DHD_ERROR(("failed to set pm2_sleep_ret\n"));
+		}
+    }
+
 #ifdef WL_MONITOR
 #ifdef HOST_RADIOTAP_CONV
 	/* 'Wl monitor' IOVAR is fired to check whether the FW supports radiotap conversion or not.
@@ -15322,7 +15338,11 @@ dhd_register_if(dhd_pub_t *dhdp, int ifidx, bool need_rtnl_lock)
 #endif /* SHOW_LOGTRACE */
 
 #if defined(BCMPCIE) && defined(DHDTCPACK_SUPPRESS)
+#ifdef DHDTCPACK_SUPPRESS_DEF_MODE
+		dhd_tcpack_suppress_set(&dhd->pub, DHDTCPACK_SUPPRESS_DEF_MODE);
+#else
 			dhd_tcpack_suppress_set(dhdp, TCPACK_SUP_OFF);
+#endif
 #endif /* BCMPCIE && DHDTCPACK_SUPPRESS */
 
 #if defined(WLAN_ACCEL_BOOT)
