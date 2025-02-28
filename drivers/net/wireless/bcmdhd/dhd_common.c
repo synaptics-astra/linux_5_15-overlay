@@ -3829,7 +3829,7 @@ dhd_store_conn_status(uint32 event, uint32 status, uint32 reason)
 #endif /* BCMDONGLEHOST */
 
 bool
-dhd_prec_enq(dhd_pub_t *dhdp, struct pktq *q, void *pkt, int prec)
+dhd_prec_enq(dhd_pub_t *dhdp, struct pktq *q, void *pkt, int prec, bool enqhead)
 {
 	void *p;
 	int eprec = -1;		/* precedence to evict from */
@@ -3839,7 +3839,10 @@ dhd_prec_enq(dhd_pub_t *dhdp, struct pktq *q, void *pkt, int prec)
 	 * exceeding total queue length
 	 */
 	if (!pktqprec_full(q, prec) && !pktq_full(q)) {
-		pktq_penq(q, prec, pkt);
+		if (enqhead)
+			pktq_penq_head(q, prec, pkt);
+		else
+			pktq_penq(q, prec, pkt);
 		return TRUE;
 	}
 
@@ -3874,7 +3877,10 @@ dhd_prec_enq(dhd_pub_t *dhdp, struct pktq *q, void *pkt, int prec)
 	}
 
 	/* Enqueue */
-	p = pktq_penq(q, prec, pkt);
+	if (enqhead)
+		p = pktq_penq_head(q, prec, pkt);
+	else
+		p = pktq_penq(q, prec, pkt);
 	ASSERT(p);
 
 	return TRUE;
@@ -11824,11 +11830,6 @@ static chip_name_map_t chip_name_map[] = {
 	{BCM43756_CHIP_ID, 0x6, "fw_sd_bcm43756e.bin", "bcmdhd_sd_43756e.cal", "bcmdhd_clm_43756e.blob"},
 	{BCM43711_CHIP_ID, 0x0, "fw_sd_bcm43711.bin", "bcmdhd_sd_43711.cal",  "bcmdhd_clm_43711.blob"},
 	{BCM4345_CHIP_ID,  0x9, "fw_sd_bcm43456.bin", "bcmdhd_sd_43456.cal",   NULL},
-	{BCM4381_CHIP_ID,  0x0, "fw_sd_bcm4381.bin",  "bcmdhd_sd_4381.cal",   "bcmdhd_clm_4381.blob"},
-	{BCM4381_CHIP_ID,  0x1, "fw_sd_bcm4381.bin",  "bcmdhd_sd_4381.cal",   "bcmdhd_clm_4381.blob"},
-	{BCM4382_CHIP_ID,  0x1, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
-	{BCM4382_CHIP_ID,  0x2, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
-	{BCM4382_CHIP_ID,  0x3, "fw_sd_bcm4382.bin",  "bcmdhd_sd_4382.cal",   "bcmdhd_clm_4382.blob"},
 	{BCM4612_CHIP_ID,  0x1, "fw_sd_bcm4612.bin",  "bcmdhd_sd_4612.cal",   "bcmdhd_clm_4612.blob"},
 #endif
 };

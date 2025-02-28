@@ -160,6 +160,11 @@ extern void osl_pkt_orphan_partial(struct sk_buff *skb);
 #define PKTORPHAN(skb)          ({BCM_REFERENCE(skb); 0;})
 #endif /* Linux Version >= 3.6 */
 
+#define TCPACK_TAG				0xACAC
+#define PKTMACLEN(skb)			(((struct sk_buff*)(skb))->mac_len)
+#define PKTSETMACLEN(skb, x)	((((struct sk_buff*)(skb))->mac_len) = x)
+
+
 #ifdef RX_PKT_POOL
 #ifdef DHD_USE_ATOMIC_PKTGET
 #error "Don't enable both DHD_USE_ATOMIC_PKTGET and RX_PKT_POOL, "

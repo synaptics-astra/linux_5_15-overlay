@@ -686,7 +686,8 @@ _dhd_wlfc_find_table_entry(athost_wl_status_info_t* ctx, void* p)
 			entry = &ctx->destination_entries.interfaces[ifid];
 	}
 
-	if (entry && ETHER_ISMULTI(dstn)) {
+	if (entry && ETHER_ISMULTI(dstn)
+		&& (entry->psq.num_prec != 0)) {
 		DHD_PKTTAG_SET_ENTRY(PKTTAG(p), entry);
 		return entry;
 	}
@@ -702,7 +703,8 @@ _dhd_wlfc_find_table_entry(athost_wl_status_info_t* ctx, void* p)
 		}
 	}
 
-	if (entry == NULL)
+	/* the entry might not been initialized yet */
+	if ((entry == NULL) || (entry->psq.num_prec == 0))
 		entry = &ctx->destination_entries.other;
 
 	DHD_PKTTAG_SET_ENTRY(PKTTAG(p), entry);
@@ -1117,7 +1119,7 @@ static int
 _dhd_wlfc_enque_suppressed(athost_wl_status_info_t* ctx, int prec, void* p)
 {
 	wlfc_mac_descriptor_t* entry;
-
+	bool qhead = FALSE;
 	entry = _dhd_wlfc_find_table_entry(ctx, p);
 	if (entry == NULL) {
 		DHD_ERROR(("Error: %s():%d\n", __FUNCTION__, __LINE__));
@@ -1128,7 +1130,11 @@ _dhd_wlfc_enque_suppressed(athost_wl_status_info_t* ctx, int prec, void* p)
 	- delayed packets go to sub_queue[2*prec + 0] to ensure
 	order of delivery.
 	*/
-	if (_dhd_wlfc_prec_enq_with_drop(ctx->dhdp, &entry->psq, p, ((prec << 1) + 1), FALSE,
+	qhead = (PKTMACLEN(p) == TCPACK_TAG)?TRUE:FALSE;
+	if (qhead)
+		PKTSETMACLEN(p, 0);
+
+	if (_dhd_wlfc_prec_enq_with_drop(ctx->dhdp, &entry->psq, p, ((prec << 1) + 1), qhead,
 		WLFC_SEQCOUNT(entry, prec))
 		== FALSE) {
 		ctx->stats.delayq_full_error++;
@@ -1450,6 +1456,7 @@ static int
 _dhd_wlfc_enque_delayq(athost_wl_status_info_t* ctx, void* pktbuf, int prec)
 {
 	wlfc_mac_descriptor_t* entry;
+	bool qhead = FALSE;
 
 	if (pktbuf != NULL) {
 		entry = _dhd_wlfc_find_table_entry(ctx, pktbuf);
@@ -1463,8 +1470,12 @@ _dhd_wlfc_enque_delayq(athost_wl_status_info_t* ctx, void* pktbuf, int prec)
 		- delayed packets go to sub_queue[2*prec + 0] to ensure
 		order of delivery.
 		*/
+		qhead = (PKTMACLEN(pktbuf) == TCPACK_TAG)?TRUE:FALSE;
+		if (qhead)
+			PKTSETMACLEN(pktbuf, 0);
+
 		if (_dhd_wlfc_prec_enq_with_drop(ctx->dhdp, &entry->psq, pktbuf, (prec << 1),
-			FALSE, WLFC_SEQCOUNT(entry, prec))
+			qhead, WLFC_SEQCOUNT(entry, prec))
 			== FALSE) {
 			WLFC_DBGMESG(("D"));
 			ctx->stats.delayq_full_error++;

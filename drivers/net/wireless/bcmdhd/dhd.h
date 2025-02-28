@@ -1849,6 +1849,9 @@ typedef struct dhd_pub {
 	uint32               packet_qty_duplicate;
 	uint32               packet_qty_missing;
 #endif /* CSI_SUPPORT */
+#if defined(DHD_SI_WD_RESET)
+	bool si_wd;
+#endif
 } dhd_pub_t;
 
 #if defined(__linux__)
@@ -2382,7 +2385,7 @@ extern void dhd_txflowcontrol(dhd_pub_t *dhdp, int ifidx, bool on);
 extern void dhd_store_conn_status(uint32 event, uint32 status, uint32 reason);
 #endif /* BCMDONGLEHOST */
 
-extern bool dhd_prec_enq(dhd_pub_t *dhdp, struct pktq *q, void *pkt, int prec);
+extern bool dhd_prec_enq(dhd_pub_t *dhdp, struct pktq *q, void *pkt, int prec, bool enqhead);
 
 extern void dhd_rx_frame(dhd_pub_t *dhdp, int ifidx, void *rxp, int numpkt, uint8 chan);
 

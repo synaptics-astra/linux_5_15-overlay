@@ -883,12 +883,22 @@ BCMFASTPATH(dhd_start_xmit)(struct sk_buff *skb, struct net_device *net)
 	if (dhd->pub.tcpack_sup_mode == TCPACK_SUP_HOLD) {
 		/* If this packet has been hold or got freed, just return */
 		if (dhd_tcpack_hold(&dhd->pub, pktbuf, ifidx)) {
+			/* pktbuf has been freed, set to NULL
+			 * for dhd_txpkt_log_and_dump() to
+			 * operate
+			 */
+			pktbuf = NULL;
 			ret = 0;
 			goto done;
 		}
 	} else {
 		/* If this packet has replaced another packet and got freed, just return */
 		if (dhd_tcpack_suppress(&dhd->pub, pktbuf)) {
+			/* pktbuf has been freed, set to NULL
+			 * for dhd_txpkt_log_and_dump() to
+			 * operate
+			 */
+			pktbuf = NULL;
 			ret = 0;
 			goto done;
 		}

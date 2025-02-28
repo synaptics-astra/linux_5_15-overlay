@@ -967,6 +967,43 @@ typedef struct bcm_bit_desc_ex {
 /* buffer length for ethernet address from bcm_ether_ntoa() */
 #define ETHER_ADDR_STR_LEN	18u	/* 18-bytes of Ethernet address buffer length */
 
+#ifdef CONFIG_64BIT
+static INLINE uint32 /* 32bit word aligned xor-32 */
+bcm_compute_xor32(volatile uint32 *u32_val, int num_u32)
+{
+	int idx;
+	uint32 xor32 = 0;
+	uint64 xor64 = 0;
+	int num_u64 = num_u32/2;
+	volatile uint64 *p64 = NULL;
+	int rest = 0;
+	if ((((uint64)u32_val)%8) != 0) {
+		/* 4 bytes aligned, skip forware */
+		xor32 = u32_val[0];
+		p64 = (volatile uint64*)(&u32_val[1]);
+		u32_val = &u32_val[1];
+		num_u32--;
+		num_u64 = num_u32/2;
+		rest = num_u32%2;
+	} else {
+		p64 = (volatile uint64*)u32_val;
+		num_u64 = num_u32/2;
+		rest = num_u32%2;
+	}
+
+	for (idx = 0; idx < num_u64; idx++) {
+		xor64 ^= *(p64 + idx);
+	}
+	xor32 ^= (xor64 & 0x00000000FFFFFFFF);
+	xor32 ^= (xor64 >> 32);
+
+	if (rest) {
+		xor32 ^= u32_val[num_u32-1];
+	}
+
+	return xor32;
+}
+#else
 static INLINE uint32 /* 32bit word aligned xor-32 */
 bcm_compute_xor32(volatile uint32 *u32_val, int num_u32)
 {
@@ -976,6 +1013,7 @@ bcm_compute_xor32(volatile uint32 *u32_val, int num_u32)
 		xor32 ^= *(u32_val + idx);
 	return xor32;
 }
+#endif /* CONFIG_64BIT */
 
 /* crypto utility function */
 /* 128-bit xor: *dst = *src1 xor *src2. dst1, src1 and src2 may have any alignment */

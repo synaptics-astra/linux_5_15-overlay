@@ -225,8 +225,10 @@ dhd_wlan_reset(int onoff)
 static int
 dhd_wlan_set_carddetect(int val)
 {
+#ifdef BCMPCIE
 	struct pci_dev *pci_wifi_dev = NULL;
 	struct pci_bus *b = NULL;
+#endif /* BCMPCIE */
 
 	DHD_ERROR(("%s: Entry: val=%d\n", __FUNCTION__, val));
 

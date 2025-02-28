@@ -3284,6 +3284,9 @@ typedef volatile struct {
 #define PMU1_PLL0_PC1_M2DIV_VALUE_120MHZ			8
 #define PMU1_PLL0_PC1_M2DIV_VALUE_160MHZ			6
 
+#define RES4381_ARMCLK_AVAIL		0x8000000	/* #27 bit */
+#define RES4381_HT_AVAIL		0x10000000	/* #28 bit */
+
 /* 4369 Related */
 
 /*

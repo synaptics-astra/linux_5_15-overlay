@@ -54,6 +54,10 @@ extern dhd_pub_t* g_dhd_pub;
 #define DHD_NAPI_LATENCY_SIZE (sizeof(uint64) * DHD_NUM_NAPI_LATENCY_ROWS)
 #endif /* DHD_LB_STATS */
 
+
+/* latency improvement */
+#define DHD_LB_ACTIVE_LOW_WATERMARK	3
+
 void
 dhd_lb_set_default_cpus(dhd_info_t *dhd)
 {
@@ -1247,7 +1251,8 @@ dhd_lb_rx_napi_dispatch(dhd_pub_t *dhdp)
 	DHD_RX_NAPI_QUEUE_UNLOCK(&dhd->rx_napi_queue.lock, flags);
 
 	/* If sysfs lb_rxp_active is not set, schedule on current cpu */
-	if (!atomic_read(&dhd->lb_rxp_active))
+	if (!atomic_read(&dhd->lb_rxp_active) ||
+		(skb_queue_len(&dhd->rx_napi_queue) < DHD_LB_ACTIVE_LOW_WATERMARK))
 	{
 		dhd_napi_schedule(dhd);
 		return;

@@ -7820,6 +7820,11 @@ dhd_stop(struct net_device *net)
 #else
 		dhd->pub.up = 0;
 #endif /* WL_CFG80211 */
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0) && defined(DHD_TCP_LIMIT_OUTPUT)
+		dhd_ctrl_tcp_limit_output_bytes(1);
+#endif /* LINUX_VERSION_CODE > 4.19.0 && DHD_TCP_LIMIT_OUTPUT */
+
 #if defined(BCMPCIE) && defined(CONFIG_ARCH_MSM) && defined(CONFIG_SEC_PCIE_L1SS)
 		dhd_bus_inform_ep_loaded_to_rc(&dhd->pub, dhd->pub.up);
 #endif /* BCMPCIE && CONFIG_ARCH_MSM && CONFIG_SEC_PCIE_L1SS */
@@ -14644,14 +14649,6 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 		DHD_ERROR(("failed to set RRM BCN Request max_off_chan_time\n"));
 	}
 #endif /* WBTEXT && RRM_BCNREQ_MAX_CHAN_TIME */
-
-	if ((dhd_bus_chip_id(dhd) == BCM43711_CHIP_ID) ||
-		(dhd_bus_chip_id(dhd) == BCM43710_CHIP_ID)) {
-		wnm_cap = 2000;
-		if (dhd_iovar(dhd, 0, "pm2_sleep_ret", (char *)&wnm_cap, sizeof(wnm_cap), NULL, 0, TRUE) < 0) {
-			DHD_ERROR(("failed to set pm2_sleep_ret\n"));
-		}
-    }
 
 #ifdef WL_MONITOR
 #ifdef HOST_RADIOTAP_CONV

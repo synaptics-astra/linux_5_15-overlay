@@ -45,7 +45,8 @@
 #include <typedefs.h>
 #include <osl.h>
 #include <bcmsdh.h>
-
+#include <sbgci.h>
+#include <sbhndarm.h>
 #ifdef BCMEMBEDIMAGE
 #include BCMEMBEDIMAGE
 #endif /* BCMEMBEDIMAGE */
@@ -139,7 +140,9 @@ static int dhdsdio_resume(void *context);
 #define DHD_TXBOUND	20	/* Default for max tx frames in one scheduling */
 #endif
 
+#ifndef DHD_TXMINMAX
 #define DHD_TXMINMAX	1	/* Max tx frames if rx still pending */
+#endif /* DHD_TXMINMAX */
 
 #define MEMBLOCK	2048		/* Block size used for downloading of dongle image */
 #define MAX_MEMBLOCK  (32 * 1024)	/* Block size used for downloading of dongle image */
@@ -1043,6 +1046,8 @@ dhdsdio_sr_cap(dhd_bus_t *bus)
 		(BCM4349_CHIP(bus->sih->chip))		||
 		(bus->sih->chip == BCM4350_CHIP_ID) ||
 		(bus->sih->chip == BCM4362_CHIP_ID) ||
+		(bus->sih->chip == BCM4381_CHIP_ID) ||
+		(bus->sih->chip == BCM4382_CHIP_ID) ||
 		(bus->sih->chip == BCM43012_CHIP_ID) ||
 		(bus->sih->chip == BCM43013_CHIP_ID) ||
 		(bus->sih->chip == BCM43014_CHIP_ID) ||
@@ -1137,6 +1142,8 @@ dhdsdio_sr_init(dhd_bus_t *bus)
 		CHIPID(bus->sih->chip) == BCM43018_CHIP_ID ||
 		CHIPID(bus->sih->chip) == BCM4339_CHIP_ID ||
 		CHIPID(bus->sih->chip) == BCM4362_CHIP_ID ||
+		CHIPID(bus->sih->chip) == BCM4381_CHIP_ID ||
+		CHIPID(bus->sih->chip) == BCM4382_CHIP_ID ||
 		CHIPID(bus->sih->chip) == BCM43012_CHIP_ID ||
 		CHIPID(bus->sih->chip) == BCM43013_CHIP_ID ||
 		CHIPID(bus->sih->chip) == BCM43014_CHIP_ID ||
@@ -1232,6 +1239,8 @@ dhdsdio_clk_kso_enab(dhd_bus_t *bus, bool on)
 	 * after clearing KSO bit, to avoid polling of KSO bit.
 	 */
 	if ((!on) && (bus->sih->chip == BCM43012_CHIP_ID ||
+		(bus->sih->chip == BCM4381_CHIP_ID) ||
+		(bus->sih->chip == BCM4382_CHIP_ID) ||
 		bus->sih->chip == BCM43013_CHIP_ID ||
 		bus->sih->chip == BCM43014_CHIP_ID)) {
 		return err;
@@ -2231,7 +2240,7 @@ dhd_bus_txdata(struct dhd_bus *bus, void *pkt)
 #if defined(DHD_TX_DUMP)
 	uint8 *dump_data;
 #endif /* DHD_TX_DUMP */
-
+	bool qhead = FALSE;
 	DHD_TRACE(("%s: Enter\n", __FUNCTION__));
 
 	osh = bus->dhd->osh;
@@ -2284,7 +2293,8 @@ dhd_bus_txdata(struct dhd_bus *bus, void *pkt)
 
 		/* Priority based enq */
 		dhd_os_sdlock_txq(bus->dhd);
-		deq_ret = dhd_prec_enq(bus->dhd, &bus->txq, pkt, prec);
+		qhead = (PKTMACLEN(pkt) == TCPACK_TAG)?TRUE:FALSE;
+		deq_ret = dhd_prec_enq(bus->dhd, &bus->txq, pkt, prec, qhead);
 		dhd_os_sdunlock_txq(bus->dhd);
 
 		if (!deq_ret) {
@@ -6015,6 +6025,9 @@ dhd_bus_stop(struct dhd_bus *bus, bool enforce_mutex)
 		dhdsdio_clkctl(bus, CLK_AVAIL, FALSE);
 
 		/* Disable and clear interrupts at the chip level also */
+#ifdef DHD_SI_WD_RESET
+		if (!bus->dhd->si_wd)
+#endif
 		W_SDREG(0, &bus->regs->hostintmask, retries);
 		local_hostintmask = bus->hostintmask;
 		bus->hostintmask = 0;
@@ -6026,16 +6039,22 @@ dhd_bus_stop(struct dhd_bus *bus, bool enforce_mutex)
 		DHD_LINUX_GENERAL_UNLOCK(bus->dhd, flags);
 
 		/* Force clocks on backplane to be sure F2 interrupt propagates */
-		saveclk = bcmsdh_cfg_read(bus->sdh, SDIO_FUNC_1, SBSDIO_FUNC1_CHIPCLKCSR, &err);
-		if (!err) {
-			bcmsdh_cfg_write(bus->sdh, SDIO_FUNC_1, SBSDIO_FUNC1_CHIPCLKCSR,
-			                 (saveclk | SBSDIO_FORCE_HT), &err);
+#ifdef DHD_SI_WD_RESET
+		if (!bus->dhd->si_wd) {
+#else
+		if (1) {
+#endif
+			saveclk = bcmsdh_cfg_read(bus->sdh, SDIO_FUNC_1,
+					SBSDIO_FUNC1_CHIPCLKCSR, &err);
+			if (!err) {
+				bcmsdh_cfg_write(bus->sdh, SDIO_FUNC_1, SBSDIO_FUNC1_CHIPCLKCSR,
+						(saveclk | SBSDIO_FORCE_HT), &err);
+			}
+			if (err) {
+				DHD_ERROR(("%s: Failed to force clock for F2: err %d\n",
+						__FUNCTION__, err));
+			}
 		}
-		if (err) {
-			DHD_ERROR(("%s: Failed to force clock for F2: err %d\n",
-			            __FUNCTION__, err));
-		}
-
 		/* Turn off the bus (F2), free any pending packets */
 		/* XXX How to wake up any waiting processes? */
 		/* XXX New API: bcmsdh_fn_set(bus->sdh, SDIO_FUNC_2, FALSE); */
@@ -6044,14 +6063,23 @@ dhd_bus_stop(struct dhd_bus *bus, bool enforce_mutex)
 		bcmsdh_intr_disable(bus->sdh); /* XXX bcmsdh_intr_mask(bus->sdh); */
 #endif /* !defined(NDIS) */
 #ifndef BCMSPI
+#ifdef DHD_SI_WD_RESET
+		if (!bus->dhd->si_wd)
+#endif
 		bcmsdh_cfg_write(bus->sdh, SDIO_FUNC_0, SDIOD_CCCR_IOEN, SDIO_FUNC_ENABLE_1, NULL);
 #endif /* !BCMSPI */
 
 		/* Clear any pending interrupts now that F2 is disabled */
+#ifdef DHD_SI_WD_RESET
+		if (!bus->dhd->si_wd)
+#endif
 		W_SDREG(local_hostintmask, &bus->regs->intstatus, retries);
 		}
 
 		/* Turn off the backplane clock (only) */
+#ifdef DHD_SI_WD_RESET
+		if (!bus->dhd->si_wd)
+#endif
 		dhdsdio_clkctl(bus, CLK_SDONLY, FALSE);
 	}
 
@@ -8954,6 +8982,14 @@ dhdsdio_chipmatch(uint16 chipid)
 	if (chipid == BCM4364_CHIP_ID)
 			return TRUE;
 
+	if (chipid == BCM4381_CHIP_ID) {
+		return TRUE;
+	}
+
+	if (chipid == BCM4382_CHIP_ID) {
+		return TRUE;
+	}
+
 	if (chipid == BCM43012_CHIP_ID)
 		return TRUE;
 
@@ -9336,6 +9372,30 @@ dhdsdio_probe_attach(struct dhd_bus *bus, osl_t *osh, void *sdh, void *regsva,
 #ifdef DHD_DEBUG
 	DHD_ERROR(("F1 signature OK, socitype:0x%x chip:0x%4x rev:0x%x pkg:0x%x\n",
 		bus->sih->socitype, bus->sih->chip, bus->sih->chiprev, bus->sih->chippkg));
+#ifdef DHD_SI_WD_RESET
+	if (CHIPID(bus->sih->chip) == BCM4381_CHIP_GRPID ||
+		CHIPID(bus->sih->chip) == BCM4382_CHIP_GRPID) {
+		DHD_ERROR(("0x18012618=0x%4x, 0x1801260c=0x%4x, "
+			"0x180331e0=0x%4x, 0x180001e8=0x%x\n",
+			bcmsdh_reg_read(bus->sdh, 0x18012618, 4),
+			bcmsdh_reg_read(bus->sdh, 0x1801260c, 4),
+			bcmsdh_reg_read(bus->sdh, 0x180331e0, 4),
+			bcmsdh_reg_read(bus->sdh, 0x180001e8, 4)));
+
+		bcmsdh_reg_write(bus->sdh, 0x18010040, 2, 0x7);
+		DHD_ERROR(("0x180127ec=0x%x, 0x18010040=0x%4x, 0x18010204=0x%4x\n",
+			bcmsdh_reg_read(bus->sdh, 0x180127ec, 4),
+			bcmsdh_reg_read(bus->sdh, 0x18010040, 4),
+			bcmsdh_reg_read(bus->sdh, 0x18010204, 4)));
+
+		DHD_ERROR(("0x18131800=0x%x, 0x18130800=0x%x, "
+			"0x18100800=0x%x, 0x18000000=0x%4x\n",
+			bcmsdh_reg_read(bus->sdh, 0x18131800, 4),
+			bcmsdh_reg_read(bus->sdh, 0x18130800, 4),
+			bcmsdh_reg_read(bus->sdh, 0x18100800, 4),
+			bcmsdh_reg_read(bus->sdh, 0x18000000, 4)));
+	}
+#endif /* DHD_SI_WD_RESET */
 #endif /* DHD_DEBUG */
 
 	/* XXX Let the layers below dhd know the chipid and chiprev for
@@ -9404,6 +9464,12 @@ dhdsdio_probe_attach(struct dhd_bus *bus, osl_t *osh, void *sdh, void *regsva,
 				break;
 			case BCM4364_CHIP_ID:
 				bus->dongle_ram_base = CR4_4364_RAM_BASE;
+				break;
+			case BCM4381_CHIP_ID:
+				bus->dongle_ram_base = CR4_4381_RAM_BASE;
+				break;
+			case BCM4382_CHIP_ID:
+				bus->dongle_ram_base = CR4_4382_RAM_BASE;
 				break;
 			case BCM4362_CHIP_ID:
 				bus->dongle_ram_base = CR4_4362_RAM_BASE;
@@ -9797,17 +9863,26 @@ dhdsdio_release_dongle(dhd_bus_t *bus, osl_t *osh, bool dongle_isolation, bool r
 	if (bus->sih) {
 		/* In Win10, system will be BSOD if using "sysprep" to do OS image */
 		/* Skip this will not cause the BSOD. */
-#if !defined(BCMLXSDMMC) && !defined(NDIS)
-		/* XXX - Using the watchdog to reset the chip does not allow
-		 * further SDIO communication.  For the SDMMC Driver, this
-		 * causes interrupt to not be de-registered properly.
-		 */
-		/* XXX: dongle isolation mode is on don't reset the chip */
-		if (bus->dhd) {
-			dhdsdio_clkctl(bus, CLK_AVAIL, FALSE);
+#if defined(DHD_SI_WD_RESET) || (!defined(BCMLXSDMMC) && !defined(NDIS))
+		if (CHIPID(bus->sih->chip) == BCM4381_CHIP_GRPID ||
+			CHIPID(bus->sih->chip) == BCM4382_CHIP_GRPID) {
+			/* XXX - Using the watchdog to reset the chip does not allow
+			 * further SDIO communication.  For the SDMMC Driver, this
+			 * causes interrupt to not be de-registered properly.
+			 */
+			/* XXX: dongle isolation mode is on don't reset the chip */
+			if (bus->dhd) {
+				dhdsdio_clkctl(bus, CLK_AVAIL, FALSE);
+			}
+			if (KSO_ENAB(bus) && (dongle_isolation == FALSE)) {
+				si_watchdog(bus->sih, 4);
+				DHD_ERROR(("%s: after si_watchdog, "
+					"dongle is going to be released\n",
+					__FUNCTION__));
+				DHD_ERROR(("%s: set si_wd TRUE\n", __FUNCTION__));
+				bus->dhd->si_wd = TRUE;
+			}
 		}
-		if (KSO_ENAB(bus) && (dongle_isolation == FALSE))
-			si_watchdog(bus->sih, 4);
 #endif /* !defined(BCMLXSDMMC) */
 		if (bus->dhd) {
 			dhdsdio_clkctl(bus, CLK_NONE, FALSE);
@@ -12068,12 +12143,22 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 	int bcmerror = 0;
 	dhd_bus_t *bus;
 	unsigned long flags;
+	int val = 0;
 
 	bus = dhdp->bus;
 
 	if (flag == TRUE) {
 		if (!bus->dhd->dongle_reset) {
 			DHD_ERROR(("%s: == Power OFF ==\n", __FUNCTION__));
+
+			if (CHIPID(bus->sih->chip) == BCM4381_CHIP_GRPID ||
+				CHIPID(bus->sih->chip) == BCM4382_CHIP_GRPID) {
+				/* Clear WL_REG_ON interrupt */
+				si_corereg(bus->sih, si_findcoreidx(bus->sih, GCI_CORE_ID, 0u),
+					OFFSETOF(gciregs_t, regon_intrp_st_adr), ALLONES_32,
+					WL_REG_ON_INTRP);
+			}
+
 			dhdsdio_advertise_bus_cleanup(bus->dhd);
 			dhd_os_sdlock(dhdp);
 			dhd_os_wd_timer(dhdp, 0);
@@ -12092,6 +12177,28 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 
 			/* Stop the bus, disable F2 */
 			dhd_bus_stop(bus, FALSE);
+
+			if (CHIPID(bus->sih->chip) == BCM4381_CHIP_GRPID ||
+				CHIPID(bus->sih->chip) == BCM4382_CHIP_GRPID) {
+				/* Remove ARM PLL clock request */
+				cr4regs_t *cr4regs;
+				if ((cr4regs = si_setcore(bus->sih, ARMCR4_CORE_ID, 0)) != NULL) {
+					W_REG(dhdp->osh, ARM_CR4_REG(cr4regs, clk_ctl_st), 0);
+					OSL_DELAY(1 * 1000);
+					val = R_REG(dhdp->osh, ARM_CR4_REG(cr4regs, clk_ctl_st));
+					DHD_ERROR(("%s: Remove ARM PLL clock, 0x%04x\n",
+						__func__, val));
+				}
+
+				/* Clear bit 27 and 28 of max_res_mask */
+				PMU_REG(bus->sih, max_res_mask,
+					RES4381_ARMCLK_AVAIL|RES4381_HT_AVAIL, 0);
+				/* Delay 10ms wait for pmu max res updated */
+				OSL_DELAY(10 * 1000);
+				val = PMU_REG(bus->sih, max_res_mask, 0, 0);
+				DHD_ERROR(("%s: Clear ARMCLK/HT Resourse, 0x%08x\n",
+					__func__, val));
+			}
 
 #if defined(OOB_INTR_ONLY) || defined(BCMSPI_ANDROID)
 			/* Clean up any pending IRQ */
@@ -12123,6 +12230,10 @@ dhd_bus_devreset(dhd_pub_t *dhdp, uint8 flag)
 
 		DHD_ERROR(("\n\n%s: == Power ON ==\n", __FUNCTION__));
 
+#ifdef DHD_SI_WD_RESET
+		DHD_ERROR(("%s: set si_wd FALSE\n", __FUNCTION__));
+		bus->dhd->si_wd = FALSE;
+#endif
 		if (bus->dhd->dongle_reset) {
 			/* Turn on WLAN */
 			dhd_os_sdlock(dhdp);

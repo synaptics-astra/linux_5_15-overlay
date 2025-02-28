@@ -1382,6 +1382,7 @@ dhd_tcpack_hold(dhd_pub_t *dhdp, void *pkt, int ifidx)
 	} else {
 		DHD_TRACE(("%s %d: No empty tcp ack info tbl\n",
 			__FUNCTION__, __LINE__));
+		hold = FALSE;
 	}
 	dhd_os_tcpackunlock(dhdp, flags);
 
