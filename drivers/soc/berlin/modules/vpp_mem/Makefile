@@ -1,17 +1,19 @@
 PWD := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
-obj-$(CONFIG_BERLIN_VPP_MEM) += vpp_mem.o
+vpp_mem-y := vpp_mem_core.o
 
 ifeq ($(CONFIG_ION), y)
-obj-$(CONFIG_BERLIN_VPP_MEM) += vpp_mem_ion.o
+vpp_mem-y += vpp_mem_ion.o
 HEADER_PATH  += -I$(srctree)/drivers/staging/android/
 else
 ifeq ($(CONFIG_DMABUF_HEAPS), y)
-obj-$(CONFIG_BERLIN_VPP_MEM) += vpp_mem_dmabuf.o
+vpp_mem-y += vpp_mem_dmabuf.o
 else
-obj-$(CONFIG_BERLIN_VPP_MEM) += vpp_mem_kmem.o
+vpp_mem-y += vpp_mem_kmem.o
 endif
 endif
+
+obj-$(CONFIG_BERLIN_VPP_MEM) += vpp_mem.o
 
 HEADER_PATH  += -I$(PWD)include/
 

@@ -3,6 +3,7 @@
  *
  */
 
+#include <linux/module.h>
 #include "vpp_mem.h"
 
 int VPP_MEM_IsReady(void)
@@ -179,3 +180,5 @@ void * VPP_MEM_PhysToVirt(VPP_MEM_LIST *shm_list, phys_addr_t pa)
 	return va;
 }
 EXPORT_SYMBOL(VPP_MEM_PhysToVirt);
+
+MODULE_LICENSE("GPL");
