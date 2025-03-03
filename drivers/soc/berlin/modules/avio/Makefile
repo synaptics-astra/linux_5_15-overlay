@@ -119,15 +119,20 @@ endif
 ###############################################################################
 ifeq ($(USE_VPP_TA), 0)
 
-include $(AVIO_ABS_PATH)/lcdc/lcdc.mak
+###############################################################################
+# LCDC - VPP kernel sub-module objects
+###############################################################################
+LCDC_ABS_PATH := $(AVIO_ABS_PATH)/lcdc
+AVIO_INC_PATH += -I$(LCDC_ABS_PATH)/include/
 
-AVIO_INC_PATH  += -I$(AVIO_ABS_PATH)/lcdc/include/
 AVIO_INC_PATH += -I$(AVIO_ABS_PATH)/vpp/common/include
 AVIO_INC_PATH += -I$(AVIO_ABS_PATH)/vpp/ca/include/asxxx
 
 AVIO_VPP_API_OBJS += vpp/ca/source/hal_vpp_ntz.o
 AVIO_VPP_API_OBJS += vpp/common/source/bcmbuf.o
 AVIO_VPP_API_OBJS += vpp/common/source/framequeue.o
+AVIO_VPP_API_OBJS += lcdc/source/syna_lcdc_dlr.o
+AVIO_VPP_API_OBJS += lcdc/source/syna_lcdc_dev.o
 endif
 
 ###############################################################################
