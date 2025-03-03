@@ -162,6 +162,7 @@ config SYNA_DRM
 	default n
 	select BERLIN_VPP
 	select BERLIN_AVIO
+	select DRM_KMS_HELPER
 	help
 	  synaptics drm display support
 
