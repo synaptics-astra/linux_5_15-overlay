@@ -835,8 +835,34 @@ static int berlin_outdai_hw_params(struct snd_pcm_substream *substream,
 	hdmi->format = params_format(params);
 	hdmi->frame_rate = fs;
 	memset(hdmi->ch_map, 0, sizeof(hdmi->ch_map));
-	hdmi->ch_map[0] = SNDRV_CHMAP_FL;
-	hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+
+	if (hdmi->channels == 1) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_MONO;
+	} else if (hdmi->channels == 2) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+	} else if (hdmi->channels == 4) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+		hdmi->ch_map[2] = SNDRV_CHMAP_RL;
+		hdmi->ch_map[3] = SNDRV_CHMAP_RR;
+	} else if (hdmi->channels == 6) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+		hdmi->ch_map[2] = SNDRV_CHMAP_FC;
+		hdmi->ch_map[3] = SNDRV_CHMAP_LFE;
+		hdmi->ch_map[4] = SNDRV_CHMAP_RL;
+		hdmi->ch_map[5] = SNDRV_CHMAP_RR;
+	} else if (hdmi->channels == 8) {
+		hdmi->ch_map[0] = SNDRV_CHMAP_FL;
+		hdmi->ch_map[1] = SNDRV_CHMAP_FR;
+		hdmi->ch_map[2] = SNDRV_CHMAP_FC;
+		hdmi->ch_map[3] = SNDRV_CHMAP_LFE;
+		hdmi->ch_map[4] = SNDRV_CHMAP_RL;
+		hdmi->ch_map[5] = SNDRV_CHMAP_RR;
+		hdmi->ch_map[6] = SNDRV_CHMAP_SL;
+		hdmi->ch_map[7] = SNDRV_CHMAP_SR;
+	}
 	hdmi->chan_mask = eAUD_CHMASK_LEFT | eAUD_CHMASK_RGHT;
 	hdmi->fmt = RAW_PCM;
 	/* Disable HDMI TX audio output then delay to avoid pop noise */
