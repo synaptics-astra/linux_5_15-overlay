@@ -91,6 +91,7 @@ static void parse_bootconfig(void)
 
 	file = filp_open("/proc/bootconfig", O_RDONLY, 0);
 	if (IS_ERR(file)) {
+		ret = PTR_ERR(file);
 		avio_error("%s:%d: Failed to open /proc/bootconfig %d\n", __func__, __LINE__, ret);
 		goto err_free;
 	}
