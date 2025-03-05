@@ -2,6 +2,7 @@
 /* Copyright (C) 2019-2020 Synaptics Incorporated */
 
 #include "drv_hdmitx.h"
+#include "../../../../../extcon/extcon.h"
 
 int drv_hdmitx_init(VPP_CTX *hVppCtx)
 {
@@ -10,7 +11,6 @@ int drv_hdmitx_init(VPP_CTX *hVppCtx)
 		EXTCON_DISP_HDMI,
 		EXTCON_NONE,
 	};
-	static const char *dev_name = "hdmi_audio";
 
 	if (IS_ERR(hVppCtx->dev)) {
 		avio_error("%s hVppCtx->dev is null.\n", __func__);
@@ -23,7 +23,7 @@ int drv_hdmitx_init(VPP_CTX *hVppCtx)
 		return ret;
 	}
 
-	extcon_set_edev_name(hVppCtx->hdmitx_dev, dev_name);
+	hVppCtx->hdmitx_dev->name = "hdmi_audio";
 	ret = devm_extcon_dev_register(hVppCtx->dev, hVppCtx->hdmitx_dev);
 	if (ret < 0) {
 		avio_error("%s extcon register dev fail, ret=%d\n", __func__, ret);
