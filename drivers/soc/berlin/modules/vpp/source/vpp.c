@@ -4,6 +4,7 @@
 #include <linux/module.h>
 #include <linux/platform_device.h>
 #include <linux/clk.h>
+#include <linux/fs.h>
 #include <linux/interrupt.h>
 #include <linux/of_device.h>
 
@@ -17,28 +18,61 @@
 #define AVIO_VPP_DPICLK       "avio_dpiclk"
 
 static int vpp_is_recovery;
-static int vpp_is_vpp_ta;
 static int vpp_initialized;
 static struct clk *g_vpp_clk;
 static struct clk *g_dpi_vpp_clk;
 
 static int enable_ampless_boot;
 
-#if 0
+#ifdef MODULE
+MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+#define CMDLINE_LEN		1024
+static void parse_cmdline(void)
+{
+	char *data;
+	loff_t pos = 0;
+	struct file *file;
+	int ret;
+
+	data = vzalloc(CMDLINE_LEN);
+	if (!data)
+		return;
+
+	file = filp_open("/proc/cmdline", O_RDONLY, 0);
+	if (IS_ERR(file)) {
+		pr_err("%s:%d: Failed to open /proc/cmdline %d\n", __func__, __LINE__, ret);
+		goto err_free;
+	}
+
+	ret = kernel_read(file, data, CMDLINE_LEN, &pos);
+	if (ret < 0) {
+		pr_err("%s:%d: Failed to read /proc/cmdline %d\n", __func__, __LINE__, ret);
+		goto err;
+	}
+
+	vpp_is_recovery = (strstr(data, " recovery ") != NULL);
+
+err:
+	fput(file);
+err_free:
+	vfree(data);
+}
+#else
+static void parse_cmdline(void) {}
+
 static int __init recovery_setup(char *__unused)
 {
 	vpp_is_recovery = 1;
 	return 1;
 }
-
+__setup("recovery", recovery_setup);
 #endif
+
 int is_vpp_driver_initialized(void)
 {
 	return vpp_initialized ? 1 : 0;
 }
 EXPORT_SYMBOL(is_vpp_driver_initialized);
-
-//__setup("recovery", recovery_setup);
 
 void vpp_force_enable_recovery(bool enable)
 {
@@ -155,6 +189,8 @@ static int syna_vpp_platform_probe(struct platform_device *pdev)
 {
 	int ret;
 
+	parse_cmdline();
+
 	//Defer probe until dependent soc module/s are probed/initialized
 	if (!is_avio_driver_initialized())
 		return -EPROBE_DEFER;
@@ -175,6 +211,7 @@ static int syna_vpp_platform_probe(struct platform_device *pdev)
 		}
 	}
 
+	pr_info("vpp : probe successful, mode: %s\n", vpp_is_recovery ? "RECOVERY" : "NORMAL");
 	vpp_initialized = 1;
 	return 0;
 }
@@ -194,6 +231,7 @@ static const struct of_device_id syna_vpp_of_match[] = {
 	},
 	{},
 };
+MODULE_DEVICE_TABLE(of, syna_vpp_of_match);
 
 static struct platform_driver syna_vpp_platform_driver = {
 	.probe = syna_vpp_platform_probe,
@@ -203,26 +241,8 @@ static struct platform_driver syna_vpp_platform_driver = {
 		.of_match_table = syna_vpp_of_match,
 	},
 };
-
-static int VPP_ModuleInit(void)
-{
-	int ret;
-
-	ret = platform_driver_register(&syna_vpp_platform_driver);
-
-	if (!ret)
-		pr_info("vpp : register successful, mode: %s\n", vpp_is_recovery ? "RECOVERY" : "NORMAL");
-
-	return ret;
-}
-
-static void VPP_ModuleExit(void)
-{
-	platform_driver_unregister(&syna_vpp_platform_driver);
-}
-
-device_initcall(VPP_ModuleInit);
-module_exit(VPP_ModuleExit);
+module_platform_driver(syna_vpp_platform_driver);
+MODULE_LICENSE("GPL");
 
 EXPORT_SYMBOL(VPP_Clock_Set_Rate_Ext);
 EXPORT_SYMBOL(VPP_Clock_Set_Rate);
