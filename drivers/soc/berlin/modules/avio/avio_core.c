@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /* Copyright (C) 2019-2020 Synaptics Incorporated */
 
+#include <linux/bootconfig.h>
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/moduleparam.h>
@@ -64,6 +65,83 @@
 /***********************************************************************
  * Module Variable
  */
+
+static int is_bootup_quiescent;
+
+int avio_util_get_quiescent_flag(void) {
+	return is_bootup_quiescent;
+}
+EXPORT_SYMBOL(avio_util_get_quiescent_flag);
+
+#ifdef MODULE
+MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+#define BOOTCONFIG_LEN		1024
+static const char token[] = "androidboot.quiescent = \"";
+static void parse_bootconfig(void)
+{
+	char *data;
+	loff_t pos = 0;
+	struct file *file;
+	char *p;
+	int ret;
+
+	data = vzalloc(BOOTCONFIG_LEN);
+	if (!data)
+		return;
+
+	file = filp_open("/proc/bootconfig", O_RDONLY, 0);
+	if (IS_ERR(file)) {
+		avio_error("%s:%d: Failed to open /proc/bootconfig %d\n", __func__, __LINE__, ret);
+		goto err_free;
+	}
+
+	ret = kernel_read(file, data, BOOTCONFIG_LEN, &pos);
+	if (ret < 0) {
+		avio_error("%s:%d: Failed to read /proc/bootconfig %d\n", __func__, __LINE__, ret);
+		goto err;
+	}
+
+	p = strstr(data, token);
+	if (p) {
+		ret = kstrtouint(p + strlen(token), 0, &is_bootup_quiescent);
+		if (ret < 0)
+			avio_error("%s:%d: Failed to parse /proc/bootconfig %d\n", __func__, __LINE__, ret);
+	}
+
+err:
+	fput(file);
+err_free:
+	vfree(data);
+}
+#else
+static void parse_bootconfig(void) {}
+
+#ifdef CONFIG_BOOT_CONFIG
+static int __init bootup_quiescent_setup(char *str)
+{
+	struct xbc_node *root;
+	root = xbc_find_node("androidboot");
+	is_bootup_quiescent = xbc_node_find_value(root, "quiescent", NULL) ? 1 : 0;
+
+	avio_trace("cmdline:androidboot.quiescent=%d\n", is_bootup_quiescent);
+
+	return 1;
+}
+
+__setup("bootconfig", bootup_quiescent_setup);
+#else
+static int __init bootup_quiescent_setup(char *str)
+{
+	get_option(&str, &is_bootup_quiescent);
+
+	avio_trace("cmdline:androidboot.quiescent=%d\n", is_bootup_quiescent);
+
+	return 1;
+}
+
+__setup("androidboot.quiescent=", bootup_quiescent_setup);
+#endif
+#endif
 
 static int avio_device_init(struct avio_device_t *avio_dev, unsigned int user)
 {
@@ -357,6 +435,8 @@ static int avio_probe(struct platform_device *pdev)
 	if (!VPP_MEM_IsReady())
 		return -EPROBE_DEFER;
 
+	parse_bootconfig();
+
 	//Initialize/probe sub module framework
 	ret = avio_sub_module_probe(pdev);
 	if (ret < 0) {
@@ -365,7 +445,9 @@ static int avio_probe(struct platform_device *pdev)
 	}
 
 	//Read/Parse configuration for all modules from DTS file
-	avio_sub_module_config(pdev);
+	ret = avio_sub_module_config(pdev);
+	if (ret < 0)
+		return ret;
 
 	//Map only AVIO space for direct reigster access
 	ret = avio_create_devioremap(pdev);
