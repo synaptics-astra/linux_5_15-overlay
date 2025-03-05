@@ -31,11 +31,6 @@ static int __init recovery_setup(char *__unused)
 	return 1;
 }
 
-static int __init vppta_enable_setup(char *__unused)
-{
-	vpp_is_vpp_ta = 1;
-	return 1;
-}
 #endif
 int is_vpp_driver_initialized(void)
 {
@@ -43,7 +38,6 @@ int is_vpp_driver_initialized(void)
 }
 EXPORT_SYMBOL(is_vpp_driver_initialized);
 
-//__setup("vppta", vppta_enable_setup);
 //__setup("recovery", recovery_setup);
 
 void vpp_force_enable_recovery(bool enable)
@@ -53,12 +47,6 @@ void vpp_force_enable_recovery(bool enable)
 		vpp_is_recovery = enable;
 }
 EXPORT_SYMBOL(vpp_force_enable_recovery);
-
-int VPP_Is_Vpp_Ta(void)
-{
-	return vpp_is_vpp_ta;
-}
-EXPORT_SYMBOL(VPP_Is_Vpp_Ta);
 
 int VPP_Is_Recovery_Mode(void)
 {

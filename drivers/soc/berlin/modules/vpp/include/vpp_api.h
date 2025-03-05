@@ -96,7 +96,6 @@ int is_vpp_driver_initialized(void);
 int VPP_Clock_Set_Rate(unsigned int clk_rate);
 int VPP_Clock_Set_Rate_Ext(unsigned int clk_rate);
 int VPP_Is_Recovery_Mode(void);
-int VPP_Is_Vpp_Ta(void);
 void vpp_force_enable_recovery(bool enable);
 int is_ampless_boot(void);
 int MV_VPP_GetDispOutParams(int cpcbId, VPP_DISP_OUT_PARAMS* pDisplayOutParams);
