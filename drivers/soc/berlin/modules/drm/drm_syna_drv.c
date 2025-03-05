@@ -395,6 +395,7 @@ static const struct of_device_id drm_match[] = {
 	{.compatible = "syna,berlin-drm",},
 	{},
 };
+MODULE_DEVICE_TABLE(of, drm_match);
 
 static int syna_drm_suspend(struct device *dev)
 {
