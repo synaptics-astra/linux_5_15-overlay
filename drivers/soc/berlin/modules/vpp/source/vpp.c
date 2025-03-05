@@ -40,6 +40,7 @@ static void parse_cmdline(void)
 
 	file = filp_open("/proc/cmdline", O_RDONLY, 0);
 	if (IS_ERR(file)) {
+		ret = PTR_ERR(file);
 		pr_err("%s:%d: Failed to open /proc/cmdline %d\n", __func__, __LINE__, ret);
 		goto err_free;
 	}
