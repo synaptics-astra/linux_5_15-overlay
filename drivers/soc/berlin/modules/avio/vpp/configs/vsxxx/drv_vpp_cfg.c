@@ -14,7 +14,6 @@ static VPP_CLOCK vpp_clocks[MAX_VPP_CLOCKS] = {
 	{.clk_id = VPP_CLK_ID_VPPPIPECLK,	.clk_name = "avio_vippipeclk"},
 	{.clk_id = VPP_CLK_ID_OVPCLK,	.clk_name = "avio_ovpclk"},
 	{.clk_id = VPP_CLK_ID_FPLL400CLK,	.clk_name = "avio_fpll400clk"},
-	{.clk_id = VPP_CLK_ID_TXESCCLK,	.clk_name = "avio_txescclk"},
 	{.clk_id = VPP_CLK_ID_VCLK0,	.clk_name = "avio_vclk0"},
 	{.clk_id = VPP_CLK_ID_DPICLK,	.clk_name = "avio_dpiclk"},
 	{.clk_id = VPP_CLK_ID_AIOSYSCLK,	.clk_name = "avio_aiosysclk"},
