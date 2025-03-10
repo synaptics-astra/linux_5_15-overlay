@@ -502,8 +502,13 @@ int wrap_MV_VPPOBJ_GetHPDStatus(unsigned char *pHpdStatus, unsigned char sync)
 
 	if (sync) {
 		DHUB_CTX *hDhubCtx = (DHUB_CTX *) avio_sub_module_get_ctx(AVIO_MODULE_TYPE_DHUB);
-		if (hDhubCtx->isTeeEnabled)
+		if (hDhubCtx->isTeeEnabled) {
 			retVal = TZ_MV_VPPOBJ_GetHPDStatus(pHpdStatus);
+			if (retVal) {
+				avio_error("error getting HDMI device connection status from TA,assume connected ret:%d\n",retVal);
+				return retVal;
+			}
+		}
 		avio_debug("setting hdmi connected to : %d\n", *pHpdStatus);
 		curr_sink_conn_state = *pHpdStatus;
 	} else {
@@ -542,8 +547,7 @@ int wrap_MV_VPP_WaitHdmiConnChange(unsigned char *pSinkConnected)
 		retVal = wrap_MV_VPPOBJ_GetHPDStatus(pSinkConnected, true);
 		if (retVal) {
 			avio_error("error getting HDMI device connection status, assume connected\n");
-			*pSinkConnected = true;
-			return -ECOMM;
+			return retVal;
 		}
 	}
 

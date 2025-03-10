@@ -267,10 +267,7 @@ static void vpp_drv_record_intr(VPP_CTX *hVppCtx, int intr_type, int intr_num)
 #ifdef CONFIG_IRQ_LATENCY_PROFILE
 		pintr_curr = &hVppCtx->avio_irq_profiler.vppCPCB1_intr_curr;
 #endif
-	} else if (intr_type == VPP_INTR_TYPE_HPD) {
-		up(&hVppCtx->hpd_sem);
 	}
-
 	//counter & semaphore operation for only periodic CPCB/TG interrupts
 	if (pcounter) {
 		vpp_drv_update_interrupt_time(hVppCtx, intr_type);
@@ -733,7 +730,8 @@ static int drv_vpp_ioctl_unlocked(void *h_vpp_ctx, unsigned int cmd,
 			}
 
 			drv_hdmitx_set_state(hVppCtx->hdmitx_dev, status);
-
+			/*HPD handled only if ampservice is active*/
+			up(&vpp_ctx.hpd_sem);
 			break;
 		}
 

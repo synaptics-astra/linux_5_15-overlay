@@ -246,7 +246,7 @@ static enum drm_connector_status syna_hdmi_hotplug_detect(
                         struct drm_connector *connector,
                         bool force)
 {
-	unsigned char device_connected;
+	unsigned char device_connected = false;
 	struct syna_conn_hdmi *syna_hdmi = to_syna_conn_hdmi(connector);
 
 	(void)force;
@@ -319,7 +319,7 @@ static int syna_hdmi_hpd_monitor(void *param)
 	struct syna_conn_hdmi *syna_hdmi = to_syna_conn_hdmi(connector);
 	struct drm_device *dev = connector->dev;
 	unsigned char activeHpdStatus;
-	unsigned char hpdStatus;
+	unsigned char hpdStatus = false;
 	int retVal;
 
 	connector->status = syna_hdmi_hotplug_detect(connector, false);
