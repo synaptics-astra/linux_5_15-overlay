@@ -891,7 +891,7 @@ void dhd_lb_stats_rxc_percpu_cnt_incr(dhd_pub_t *dhdp)
 INLINE void
 dhd_tasklet_schedule(void *tasklet)
 {
-	tasklet_schedule((struct tasklet_struct *)tasklet);
+	tasklet_hi_schedule((struct tasklet_struct *)tasklet);
 }
 
 /**

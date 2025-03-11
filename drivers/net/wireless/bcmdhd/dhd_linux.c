@@ -4233,7 +4233,7 @@ dhd_dpc_tasklet_dispatcher_work(struct work_struct * work)
 
 	DHD_INFO(("%s:\n", __FUNCTION__));
 
-	tasklet_schedule(&dhd->tasklet);
+	tasklet_hi_schedule(&dhd->tasklet);
 }
 
 void
@@ -6136,7 +6136,7 @@ dhd_dpc(ulong data)
 		DHD_LB_STATS_INCR(dhd->dhd_dpc_cnt);
 #endif /* DHD_LB_STATS && PCIE_FULL_DONGLE */
 		if (dhd_bus_dpc(dhd->pub.bus)) {
-			tasklet_schedule(&dhd->tasklet);
+			tasklet_hi_schedule(&dhd->tasklet);
 		}
 	} else {
 		dhd_bus_stop(dhd->pub.bus, TRUE);
@@ -6162,7 +6162,7 @@ dhd_sched_dpc(dhd_pub_t *dhdp)
 		}
 		return;
 	} else {
-		tasklet_schedule(&dhd->tasklet);
+		tasklet_hi_schedule(&dhd->tasklet);
 	}
 }
 #endif /* BCMDBUS */
