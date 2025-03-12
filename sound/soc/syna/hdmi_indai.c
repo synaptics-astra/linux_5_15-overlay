@@ -125,7 +125,7 @@ static int berlin_indai_aip_event(int eventID, struct snd_pcm_substream *ss)
 
 	switch (eventID) {
 	case AIP_EVENT_FRAME_READY:
-		r = berlin_aip_event_callback_newframe(ss);
+		r = berlin_pcm_aip_event_callback_newframe(ss);
 		break;
 	case AIP_EVENT_FORMAT_CHANGE:
 		r = berlin_aip_event_callback_format_change();
@@ -134,10 +134,10 @@ static int berlin_indai_aip_event(int eventID, struct snd_pcm_substream *ss)
 		r = berlin_aip_event_callback_get_timestamp();
 		break;
 	case AIP_EVENT_MUTE:
-		set_mic_mute_state(ss, 1);
+		berlin_pcm_set_mic_mute_state(ss, 1);
 		break;
 	case AIP_EVENT_UNMUTE:
-		set_mic_mute_state(ss, 0);
+		berlin_pcm_set_mic_mute_state(ss, 0);
 		break;
 	case AIP_EVENT_INVALID:
 	case AIP_EVENT_SIGNAL_STABLE:
@@ -155,7 +155,7 @@ static int berlin_indai_aip_alloc_cb(void **pFrame, int *nSize, void *pContextPa
 	struct snd_pcm_substream *ss = (struct snd_pcm_substream *)hdmi->ss;
 	void *pBuffer;
 
-	berlin_indai_aip_alloc(ss, (void **)&pBuffer, nSize);
+	berlin_pcm_indai_aip_alloc(ss, (void **)&pBuffer, nSize);
 
 	hdmi->pFrameDesc->pBuffer = pBuffer;
 
@@ -205,7 +205,7 @@ static int berlin_indai_hw_params(struct snd_pcm_substream *substream,
 	ssparams.interleaved = false;
 	ssparams.dummy_data = false;
 
-	berlin_capture_set_ch_mode(substream, ssparams.chid_num, 0,
+	berlin_pcm_set_ch_mode(substream, ssparams.chid_num, 0,
 			ssparams.mode,
 			ssparams.enable_mic_mute,
 			ssparams.interleaved,

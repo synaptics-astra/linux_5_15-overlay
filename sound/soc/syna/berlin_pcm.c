@@ -257,6 +257,36 @@ void berlin_pcm_hdmi_bitstream_start(struct snd_pcm_substream *substream)
 }
 EXPORT_SYMBOL(berlin_pcm_hdmi_bitstream_start);
 
+int berlin_pcm_indai_aip_alloc(struct snd_pcm_substream *ss, void **pFrame, int *size)
+{
+	return berlin_indai_aip_alloc(ss, pFrame, size);
+}
+EXPORT_SYMBOL(berlin_pcm_indai_aip_alloc);
+
+void berlin_pcm_set_ch_mode(struct snd_pcm_substream *ss,
+	u32 chid_num, u32 *chid, u32 mode,
+	bool enable_mic_mute, bool interleaved_mode,
+	bool dummy_data, u32 channel_map,
+	bool ch_shift_check)
+{
+	return berlin_capture_set_ch_mode(ss, chid_num, chid, mode,
+		enable_mic_mute, interleaved_mode, dummy_data, channel_map,
+		ch_shift_check);
+}
+EXPORT_SYMBOL(berlin_pcm_set_ch_mode);
+
+void berlin_pcm_set_mic_mute_state(struct snd_pcm_substream *ss, int mute)
+{
+	return set_mic_mute_state(ss, mute);
+}
+EXPORT_SYMBOL(berlin_pcm_set_mic_mute_state);
+
+int berlin_pcm_aip_event_callback_newframe(struct snd_pcm_substream *ss)
+{
+	return berlin_aip_event_callback_newframe(ss);
+}
+EXPORT_SYMBOL(berlin_pcm_aip_event_callback_newframe);
+
 static int berlin_pcm_open(struct snd_soc_component *component,
 							struct snd_pcm_substream *substream)
 {
