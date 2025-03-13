@@ -1178,8 +1178,7 @@ static struct ieee80211_sband_iftype_data __wl_he_cap = {
 #endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0) */
 
 			.phy_cap_info[0] =
-			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G |
-			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G,
+			IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G,
 			.phy_cap_info[1] =
 			IEEE80211_HE_PHY_CAP1_DEVICE_CLASS_A |
 			IEEE80211_HE_PHY_CAP1_LDPC_CODING_IN_PAYLOAD,
@@ -1196,8 +1195,13 @@ static struct ieee80211_sband_iftype_data __wl_he_cap = {
 			.phy_cap_info[6] =
 			IEEE80211_HE_PHY_CAP6_CODEBOOK_SIZE_42_SU |
 			IEEE80211_HE_PHY_CAP6_CODEBOOK_SIZE_75_MU |
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0))
 			IEEE80211_HE_PHY_CAP6_TRIG_SU_BEAMFORMER_FB |
 			IEEE80211_HE_PHY_CAP6_TRIG_MU_BEAMFORMER_FB |
+#else /* (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)) */
+			IEEE80211_HE_PHY_CAP6_TRIG_SU_BEAMFORMING_FB |
+			IEEE80211_HE_PHY_CAP6_TRIG_MU_BEAMFORMING_PARTIAL_BW_FB |
+#endif /* (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)) */
 			IEEE80211_HE_PHY_CAP6_TRIG_CQI_FB |
 			IEEE80211_HE_PHY_CAP6_PPE_THRESHOLD_PRESENT,
 			.phy_cap_info[7] =
@@ -1214,10 +1218,16 @@ static struct ieee80211_sband_iftype_data __wl_he_cap = {
 			.he_mcs_nss_supp = {
 			.rx_mcs_80 = cpu_to_le16(0xfffa),
 			.tx_mcs_80 = cpu_to_le16(0xfffa),
-			.rx_mcs_160 = cpu_to_le16((0xfffa)),
-			.tx_mcs_160 = cpu_to_le16((0xfffa)),
 			}
-	}
+	},
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0))
+	.he_6ghz_capa = {
+		.capa = IEEE80211_HE_6GHZ_CAP_MAX_AMPDU_LEN_EXP |
+		IEEE80211_HE_6GHZ_CAP_MAX_MPDU_LEN |
+		IEEE80211_HE_6GHZ_CAP_TX_ANTPAT_CONS |
+		IEEE80211_HE_6GHZ_CAP_RX_ANTPAT_CONS,
+		},
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0) */
 };
 #endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0) */
 #endif /* WL_CAP_HE */
@@ -16427,6 +16437,11 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 	s32 txbf_bfe_cap = 0;
 	s32 txbf_bfr_cap = 0;
 #endif /* KERNEL >= 3.6 || CUSTOMER_HW5 */
+#ifdef WL_CAP_HE
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
+	s32 hemode = 0;
+#endif /* KERNEL >= 4.19 */
+#endif /* WL_CAP_HE */
 	s32 txchain = 0;
 	s32 rxchain = 0;
 	s32 bw_cap_2g = 0, bw_cap_5g = 0, bw_cap_6g = 0;
@@ -16513,6 +16528,16 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 		rxchain = 1;
 	}
 
+#ifdef WL_CAP_HE
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0))
+	err = wldev_iovar_getint(dev, "he", &hemode);
+	if (unlikely(err)) {
+		WL_ERR(("error reading hemode (%d)\n", err));
+		hemode = 0;
+	}
+#endif /* KERNEL >= 4.19 */
+#endif /* WL_CAP_HE */
+
 	/* For nmode and vhtmode   check bw cap */
 	if (nmode ||
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 6, 0)) || defined(CUSTOMER_HW5)
@@ -16559,11 +16584,13 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 	wiphy->available_antennas_rx = rxchain;
 
 	for (i = 1; i <= nband && i < ARRAYSIZE(bandlist); i++) {
+		s32  bw_cap = 0;
 		index = -1;
 
 		if (bandlist[i] == WLC_BAND_2G && __wl_band_2ghz.n_channels > 0) {
 			bands[IEEE80211_BAND_2GHZ] =
 				&__wl_band_2ghz;
+			bw_cap = bw_cap_2g;
 			index = IEEE80211_BAND_2GHZ;
 			(void)memset_s(bands[index]->ht_cap.mcs.rx_mask, IEEE80211_HT_MCS_MASK_LEN,
 				0, IEEE80211_HT_MCS_MASK_LEN);
@@ -16582,6 +16609,7 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 #ifdef CFG80211_6G_SUPPORT
 				if (__wl_band_6ghz.n_channels > 0) {
 					bands[IEEE80211_BAND_6GHZ] = &__wl_band_6ghz;
+					bw_cap = bw_cap_6g;
 					index = IEEE80211_BAND_6GHZ;
 				} else {
 					WL_ERR(("6GHz channels not listed\n"));
@@ -16592,6 +16620,7 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 				if (__wl_band_5ghz_a.n_channels > 0)
 				{
 					bands[IEEE80211_BAND_5GHZ] = &__wl_band_5ghz_a;
+					bw_cap = bw_cap_6g;
 					index = IEEE80211_BAND_5GHZ;
 				} else {
 					WL_ERR(("5GHz channels not listed\n"));
@@ -16601,6 +16630,7 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 			} else if ((bandlist[i] == WLC_BAND_5G) &&
 				(__wl_band_5ghz_a.n_channels > 0)) {
 				bands[IEEE80211_BAND_5GHZ] = &__wl_band_5ghz_a;
+				bw_cap = bw_cap_5g;
 				index = IEEE80211_BAND_5GHZ;
 			} else {
 				WL_ERR(("Invalid band\n"));
@@ -16709,6 +16739,159 @@ static s32 __wl_update_wiphybands(struct bcm_cfg80211 *cfg, bool notify)
 			}
 #endif /* KERNEL >= 3.6 || CUSTOMER_HW5 */
 		}
+
+#ifdef WL_CAP_HE
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0))
+		/* HE capabilities. */
+		if (bands[index]->iftype_data) {
+			struct ieee80211_sband_iftype_data  *pItf_data = NULL;
+			struct ieee80211_sta_he_cap         *pHE_cap = NULL;
+			struct ieee80211_he_cap_elem        *pHE_elem = NULL;
+			struct ieee80211_he_mcs_nss_supp    *pHE_mcs = NULL;
+
+			bands[index]->n_iftype_data = 1;
+			/* Ignore compiler warnings due to -Werror=cast-qual */
+			GCC_DIAGNOSTIC_PUSH_SUPPRESS_CAST();
+			pItf_data = (struct ieee80211_sband_iftype_data *)
+				(&bands[index]->iftype_data[0]);
+			GCC_DIAGNOSTIC_POP();
+			memset(pItf_data, 0, sizeof(struct ieee80211_sband_iftype_data));
+
+			pHE_cap  = &(pItf_data->he_cap);
+			pHE_elem = &(pHE_cap->he_cap_elem);
+			pHE_mcs  = &(pHE_cap->he_mcs_nss_supp);
+
+			if (!hemode) {
+				continue;
+			}
+
+			pItf_data->types_mask = BIT(NL80211_IFTYPE_STATION) |
+				BIT(NL80211_IFTYPE_AP);
+			pHE_cap->has_he = TRUE;
+			pHE_elem->mac_cap_info[0] |= IEEE80211_HE_MAC_CAP0_HTC_HE |
+				IEEE80211_HE_MAC_CAP0_TWT_REQ |
+				IEEE80211_HE_MAC_CAP0_TWT_RES |
+				IEEE80211_HE_MAC_CAP0_MAX_NUM_FRAG_MSDU_64;
+			pHE_elem->mac_cap_info[1] |= IEEE80211_HE_MAC_CAP1_TF_MAC_PAD_DUR_16US;
+			pHE_elem->mac_cap_info[2] |= IEEE80211_HE_MAC_CAP2_BSR |
+				IEEE80211_HE_MAC_CAP2_ACK_EN;
+			pHE_elem->mac_cap_info[3] |= IEEE80211_HE_MAC_CAP3_OMI_CONTROL |
+				IEEE80211_HE_MAC_CAP3_OFDMA_RA;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0))
+			pHE_elem->mac_cap_info[4] |= IEEE80211_HE_MAC_CAP4_AMSDU_IN_AMPDU;
+#else /* (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)) */
+			/* Kernel has spell bug between [4.19.0, 5.13.0) */
+			pHE_elem->mac_cap_info[4] |= IEEE80211_HE_MAC_CAP4_AMDSU_IN_AMPDU;
+#endif /* (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)) */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0))
+			pHE_elem->mac_cap_info[5] |= IEEE80211_HE_MAC_CAP5_HT_VHT_TRIG_FRAME_RX;
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0) */
+
+			if (WL_BW_CAP_40MHZ(bw_cap)) {
+				if (IEEE80211_BAND_2GHZ == index) {
+					pHE_elem->phy_cap_info[0] |=
+						IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_IN_2G;
+				} else if ((IEEE80211_BAND_5GHZ == index) ||
+#ifdef CFG80211_6G_SUPPORT
+					(IEEE80211_BAND_6GHZ == index) ||
+#endif /* CFG80211_6G_SUPPORT */
+					FALSE) {
+					if (WL_BW_CAP_80MHZ(bw_cap)) {
+					  pHE_elem->phy_cap_info[0] |=
+					  IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_40MHZ_80MHZ_IN_5G;
+					}
+					if (WL_BW_CAP_160MHZ(bw_cap)) {
+					  pHE_elem->phy_cap_info[0] |=
+					    IEEE80211_HE_PHY_CAP0_CHANNEL_WIDTH_SET_160MHZ_IN_5G;
+					}
+				}
+			}
+			pHE_elem->phy_cap_info[1] |= IEEE80211_HE_PHY_CAP1_DEVICE_CLASS_A |
+				IEEE80211_HE_PHY_CAP1_LDPC_CODING_IN_PAYLOAD;
+			pHE_elem->phy_cap_info[2] |= IEEE80211_HE_PHY_CAP2_NDP_4x_LTF_AND_3_2US;
+			pHE_elem->phy_cap_info[3] |= IEEE80211_HE_PHY_CAP3_SU_BEAMFORMER;
+			if (txstreams > 1) {
+				pHE_elem->phy_cap_info[3] |= IEEE80211_HE_PHY_CAP3_DCM_MAX_TX_NSS_2;
+			}
+			if (rxstreams > 1) {
+				pHE_elem->phy_cap_info[3] |= IEEE80211_HE_PHY_CAP3_DCM_MAX_RX_NSS_2;
+			}
+			pHE_elem->phy_cap_info[4] = IEEE80211_HE_PHY_CAP4_SU_BEAMFORMEE;
+			if (WL_BW_CAP_80MHZ(bw_cap)) {
+				pHE_elem->phy_cap_info[4] |=
+					IEEE80211_HE_PHY_CAP4_BEAMFORMEE_MAX_STS_UNDER_80MHZ_8 |
+					IEEE80211_HE_PHY_CAP4_BEAMFORMEE_MAX_STS_ABOVE_80MHZ_8;
+				pHE_elem->phy_cap_info[5] |=
+					IEEE80211_HE_PHY_CAP5_BEAMFORMEE_NUM_SND_DIM_UNDER_80MHZ_2 |
+					IEEE80211_HE_PHY_CAP5_BEAMFORMEE_NUM_SND_DIM_ABOVE_80MHZ_2;
+			}
+			pHE_elem->phy_cap_info[6] |=
+				IEEE80211_HE_PHY_CAP6_CODEBOOK_SIZE_42_SU |
+				IEEE80211_HE_PHY_CAP6_CODEBOOK_SIZE_75_MU |
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0))
+				IEEE80211_HE_PHY_CAP6_TRIG_SU_BEAMFORMER_FB |
+				IEEE80211_HE_PHY_CAP6_TRIG_MU_BEAMFORMER_FB |
+#else /* (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)) */
+				IEEE80211_HE_PHY_CAP6_TRIG_SU_BEAMFORMING_FB |
+				IEEE80211_HE_PHY_CAP6_TRIG_MU_BEAMFORMING_PARTIAL_BW_FB |
+#endif /* (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)) */
+				IEEE80211_HE_PHY_CAP6_TRIG_CQI_FB |
+				IEEE80211_HE_PHY_CAP6_PPE_THRESHOLD_PRESENT;
+			pHE_elem->phy_cap_info[7] |= IEEE80211_HE_PHY_CAP7_MAX_NC_7 |
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0))
+				IEEE80211_HE_PHY_CAP7_POWER_BOOST_FACTOR_AR |
+#else /* (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)) */
+				IEEE80211_HE_PHY_CAP7_POWER_BOOST_FACTOR_SUPP |
+#endif /* (LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)) */
+				IEEE80211_HE_PHY_CAP7_HE_SU_MU_PPDU_4XLTF_AND_08_US_GI;
+			pHE_elem->phy_cap_info[8] |=
+				IEEE80211_HE_PHY_CAP8_HE_ER_SU_PPDU_4XLTF_AND_08_US_GI;
+			if (WL_BW_CAP_40MHZ(bw_cap)) {
+				if (IEEE80211_BAND_2GHZ == index) {
+					pHE_elem->phy_cap_info[8] |=
+						IEEE80211_HE_PHY_CAP8_20MHZ_IN_40MHZ_HE_PPDU_IN_2G;
+				}
+			}
+			if (WL_BW_CAP_160MHZ(bw_cap)) {
+				pHE_elem->phy_cap_info[8] |=
+					IEEE80211_HE_PHY_CAP8_20MHZ_IN_160MHZ_HE_PPDU |
+					IEEE80211_HE_PHY_CAP8_80MHZ_IN_160MHZ_HE_PPDU;
+			}
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0))
+			pHE_elem->phy_cap_info[9] |=
+				IEEE80211_HE_PHY_CAP9_TX_1024_QAM_LESS_THAN_242_TONE_RU |
+				IEEE80211_HE_PHY_CAP9_RX_1024_QAM_LESS_THAN_242_TONE_RU;
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0) */
+
+			memset(pHE_mcs, 0xff, sizeof(struct ieee80211_he_mcs_nss_supp));
+			if (WL_BW_CAP_160MHZ(bw_cap)) {
+				pHE_mcs->rx_mcs_160 = 0xfffe;
+				pHE_mcs->tx_mcs_160 = 0xfffe;
+				if (1 < rxstreams) {
+					pHE_mcs->rx_mcs_160 = 0xfffa;
+				}
+				if (1 < txstreams) {
+					pHE_mcs->tx_mcs_160 = 0xfffa;
+				}
+			}
+			if (WL_BW_CAP_80MHZ(bw_cap)) {
+				pHE_mcs->rx_mcs_80 = 0xfffe;
+				pHE_mcs->tx_mcs_80 = 0xfffe;
+				if (1 < rxstreams) {
+					pHE_mcs->rx_mcs_80  = 0xfffa;
+				}
+				if (1 < txstreams) {
+					pHE_mcs->tx_mcs_80  = 0xfffa;
+				}
+			}
+
+			WL_DBG(("band[%d] he_cap=%d "
+			        "he_80_tx_mcs=0x%04x he_80_rx_mcs_map=0x%04x\n",
+			        index, hemode,
+			        pHE_mcs->tx_mcs_80, pHE_mcs->rx_mcs_80));
+		}
+#endif /* KERNEL >= 4.19 */
+#endif /* WL_CAP_HE */
 
 		if ((index >= 0) && nmode) {
 			bands[index]->ht_cap.cap |=

@@ -518,6 +518,9 @@ DHDCFLAGS += -DDHDTCPSYNC_FLOOD_BLK -DTCP_SYNC_FLOOD_LIMIT=50
 # Usable Channel
 DHDCFLAGS += -DWL_USABLE_CHAN
 
+# 11AX CAP
+DHDCFLAGS += -DWL_CAP_HE
+
 # Path name to store the FW Debug symbol files
 DHDCFLAGS += -DPLATFORM_PATH="\"/data/misc/wifi/\""
 
