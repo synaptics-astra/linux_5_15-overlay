@@ -12408,11 +12408,14 @@ dhd_optimised_preinit_ioctls(dhd_pub_t * dhd)
 		(void)memcpy_s(dhd_linux_get_primary_netdev(dhd)->perm_addr, ETHER_ADDR_LEN,
 			dhd->mac.octet, ETHER_ADDR_LEN);
 	}
-
-	if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
-		DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
-		goto done;
+#ifdef DHD_METADATA_DOWNLOAD
+	if(!dhd_bus_clm_load_from_fw(dhd->bus)) {
+		if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
+			DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
+			goto done;
+		}
 	}
+#endif /* DHD_METADATA_DOWNLOAD */
 
 	DHD_ERROR(("Firmware up: op_mode=0x%04x, MAC="MACDBG"\n",
 		dhd->op_mode, MAC2STRDBG(dhd->mac.octet)));
@@ -13359,10 +13362,14 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 	}
 #endif /* WL_STA_ASSOC_RAND && WL_STA_INIT_RAND */
 
-	if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
-		DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
-		goto done;
+#ifdef DHD_METADATA_DOWNLOAD
+	if(!dhd_bus_clm_load_from_fw(dhd->bus)) {
+		if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
+			DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
+			goto done;
+		}
 	}
+#endif /* DHD_METADATA_DOWNLOAD */
 
 	/* get a capabilities from firmware */
 	{
@@ -13780,10 +13787,15 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 	}
 
 #else /* OEM_ANDROID */
-	if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
-		DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
-		goto done;
-	}
+
+#ifdef DHD_METADATA_DOWNLOAD
+        if(!dhd_bus_clm_load_from_fw(dhd->bus)) {
+		if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
+			DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
+			goto done;
+		}
+        }
+#endif /* DHD_METADATA_DOWNLOAD */
 
 #if defined(KEEP_ALIVE)
 	if (!(dhd->op_mode &

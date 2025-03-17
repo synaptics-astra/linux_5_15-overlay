@@ -10243,7 +10243,6 @@ dhd_is_metadata_present(dhd_bus_t *bus, char *fwpath)
 #endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
-	char buf[METADATA_LEN];
 	char metadata_str[METADATA_LEN] = {0x3e, 0x7a, 0xda, 0x7a};
 	int ret = BCME_OK;
 	char metahdr[METADATA_HDR_LEN];
@@ -10323,6 +10322,9 @@ dhd_get_metadata_param(uint64 *var, int *prev_pos, int next_pos, uint8 *metadata
 static int
 dhd_get_metadata_ver(dhd_bus_t *bus, char *fwpath)
 {
+#ifdef DHD_LINUX_STD_FW_API
+        const struct firmware *fw = NULL;
+#endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	int ret = BCME_OK;
@@ -10332,6 +10334,24 @@ dhd_get_metadata_ver(dhd_bus_t *bus, char *fwpath)
 
 	if (!fwpath)
 		return BCME_BADARG;
+
+#ifdef DHD_LINUX_STD_FW_API
+    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
+    if (ret < 0) {
+            goto exit;
+    }
+    size  = fw->size;
+    file = (void *)fw;
+
+    size = size - METADATA_LEN;
+    memset(version, 0, METADATA_VER_LEN);
+    ret = memcpy_s(version, METADATA_VER_LEN,
+		   &(fw->data[size - METADATA_VER_LEN]),
+		   METADATA_VER_LEN);
+    if (ret < 0) {
+            goto exit;
+    }
+#else
 
 	file = dhd_os_open_image1(bus->dhd, fwpath);
 
@@ -10357,6 +10377,7 @@ dhd_get_metadata_ver(dhd_bus_t *bus, char *fwpath)
 		ret = BCME_ERROR;
 		goto exit;
 	}
+#endif /* DHD_LINUX_STD_FW_API */
 
 	metadata.version = *version;
 	DHD_ERROR(("%s: Metadata Version: 0x%x \n", __FUNCTION__, metadata.version));
@@ -10370,15 +10391,26 @@ dhd_get_metadata_ver(dhd_bus_t *bus, char *fwpath)
 		goto exit;
 	}
 exit:
+
+#ifdef DHD_LINUX_STD_FW_API
+    if (fw) {
+            dhd_os_close_img_fwreq(fw);
+    }
+#else
 	if (file) {
 		dhd_os_close_image1(bus->dhd, file);
 	}
+#endif /* DHD_LINUX_STD_FW_API */
+
 	return ret;
 }
 
 static int
 dhd_get_metadata_size(dhd_bus_t *bus, char *fwpath)
 {
+#ifdef DHD_LINUX_STD_FW_API
+        const struct firmware *fw = NULL;
+#endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	int i = 0;
@@ -10389,7 +10421,24 @@ dhd_get_metadata_size(dhd_bus_t *bus, char *fwpath)
 
 	if (!fwpath)
 		return BCME_BADARG;
+#ifdef DHD_LINUX_STD_FW_API
+    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
+    if (ret < 0) {
+            goto exit;
+    }
+    size  = fw->size;
+    file = (void *)fw;
 
+    size = size - METADATA_LEN - METADATA_VER_LEN;
+
+    memset(buf, 0, METADATA_JUMP_VALUE_LEN);
+    ret = memcpy_s(buf, METADATA_JUMP_VALUE_LEN,
+		   &(fw->data[size - METADATA_JUMP_VALUE_LEN]),
+		   METADATA_JUMP_VALUE_LEN);
+    if (ret < 0) {
+            goto exit;
+    }
+#else
 	file = dhd_os_open_image1(bus->dhd, fwpath);
 
 	if (!file) {
@@ -10414,6 +10463,7 @@ dhd_get_metadata_size(dhd_bus_t *bus, char *fwpath)
 		ret = BCME_ERROR;
 		goto exit;
 	}
+#endif /* DHD_LINUX_STD_FW_API */
 
 	for (i = 0; i < METADATA_JUMP_VALUE_LEN; i++) {
 		metadata.jump_value = (metadata.jump_value << 8) | buf[i];
@@ -10422,15 +10472,27 @@ dhd_get_metadata_size(dhd_bus_t *bus, char *fwpath)
 	DHD_ERROR(("%s: Metadata Size: 0x%x (%d bytes)\n",
 			__FUNCTION__, metadata.jump_value, metadata.jump_value));
 exit:
+
+#ifdef DHD_LINUX_STD_FW_API
+    if (fw) {
+            dhd_os_close_img_fwreq(fw);
+    }
+#else
+
 	if (file) {
 		dhd_os_close_image1(bus->dhd, file);
 	}
+#endif /* DHD_LINUX_STD_FW_API */
+
 	return ret;
 }
 
 static int
 dhd_fetch_metadata_array(dhd_bus_t *bus, char *fwpath, uint8 *metadata_block)
 {
+#ifdef DHD_LINUX_STD_FW_API
+        const struct firmware *fw = NULL;
+#endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	int ret = BCME_OK;
@@ -10441,6 +10503,24 @@ dhd_fetch_metadata_array(dhd_bus_t *bus, char *fwpath, uint8 *metadata_block)
 	if (!fwpath)
 		return BCME_BADARG;
 
+#ifdef DHD_LINUX_STD_FW_API
+    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
+    if (ret < 0) {
+            goto exit;
+    }
+    size  = fw->size;
+    file = (void *)fw;
+    size = size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
+    /* Fetch Complete Metadata contents */
+    memset(metadata_block, 0, metadata.jump_value);
+
+    ret = memcpy_s((char*)metadata_block, metadata.jump_value,
+		   &(fw->data[size - metadata.jump_value]),
+		   metadata.jump_value);
+    if (ret < 0) {
+            goto exit;
+    }
+#else
 	file = dhd_os_open_image1(bus->dhd, fwpath);
 
 	if (!file) {
@@ -10467,6 +10547,8 @@ dhd_fetch_metadata_array(dhd_bus_t *bus, char *fwpath, uint8 *metadata_block)
 		ret = BCME_ERROR;
 		goto exit;
 	}
+        }
+#endif /* DHD_LINUX_STD_FW_API */
 
 	DHD_ERROR(("%s: Metadata Array: \n", __FUNCTION__));
 	for (i = 0; i < metadata.jump_value; i++)
@@ -10478,9 +10560,16 @@ dhd_fetch_metadata_array(dhd_bus_t *bus, char *fwpath, uint8 *metadata_block)
 	}
 	DHD_ERROR(("\n"));
 exit:
+#ifdef DHD_LINUX_STD_FW_API
+    if (fw) {
+            dhd_os_close_img_fwreq(fw);
+    }
+#else
 	if (file) {
 		dhd_os_close_image1(bus->dhd, file);
 	}
+#endif /* DHD_LINUX_STD_FW_API */
+
 	return ret;
 }
 
@@ -10878,6 +10967,9 @@ dhd_get_metadata_struct_params(uint8 *metadata_block, dhd_bus_t *bus)
 static int
 dhd_update_tag_info(dhd_bus_t *bus, char *fwpath)
 {
+#ifdef DHD_LINUX_STD_FW_API
+        const struct firmware *fw = NULL;
+#endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	int ret = BCME_OK;
@@ -10889,6 +10981,31 @@ dhd_update_tag_info(dhd_bus_t *bus, char *fwpath)
 
 	if (!fwpath)
 		return BCME_BADARG;
+
+#ifdef DHD_LINUX_STD_FW_API
+    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
+    if (ret < 0) {
+            goto exit;
+    }
+    size  = fw->size;
+    file = (void *)fw;
+
+    size = size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
+    buffer = (uint8 *)MALLOCZ(bus->dhd->osh, MAX_TAG_INFO_LEN);
+
+    if (!buffer) {
+	    ret = BCME_NOMEM;
+	    goto exit;
+    }
+
+    ret = memcpy_s((char *)buffer, MAX_TAG_INFO_LEN,
+		   &(fw->data[size - metadata.jump_value - MAX_TAG_INFO_LEN]),
+		   MAX_TAG_INFO_LEN);
+    if (ret < 0) {
+            goto exit;
+    }
+
+#else
 
 	file = dhd_os_open_image1(bus->dhd, fwpath);
 
@@ -10920,6 +11037,7 @@ dhd_update_tag_info(dhd_bus_t *bus, char *fwpath)
 		ret = BCME_ERROR;
 		goto exit;
 	}
+#endif /* DHD_LINUX_STD_FW_API */
 
 	DHD_INFO(("%s: BUFFER Array: \n", __FUNCTION__));
 
@@ -11187,6 +11305,99 @@ err:
 #endif /* DHD_LINUX_STD_FW_API */
 
 #ifdef DHD_METADATA_DOWNLOAD
+
+#ifdef DHD_LINUX_STD_FW_API
+static int
+dhd_update_reset_instr(dhd_bus_t *bus, char *pfw_path)
+{
+	int bcmerror = -1;
+	int offset = 0;
+	int len;
+	uint8 *memblock = NULL, *memptr;
+	uint memblock_size = MEMBLOCK;
+	uint64 startup_addr = bus->dongle_ram_base;
+	int offset_end = bus->ramsize;
+	const struct firmware *fw = NULL;
+	int buf_offset = 0, residual_len = 0;
+
+	DHD_ERROR(("%s: Enter \n", __FUNCTION__));
+
+	if (metadata.startup_loc.present == TRUE) {
+		startup_addr = metadata.startup_loc.addr; /* Overwrite default RAMBASE addr
+							   * if TLV present.
+							   */
+	} else {
+		DHD_ERROR(("%s: (0x%x) - TLV Absent."
+					"Proceeding with Normal "
+					"Startup Location Download...\n",
+					__FUNCTION__, STARTUP_LOCATION));
+	}
+
+	if (metadata.excl_mem.present == FALSE) {
+		DHD_ERROR(("%s: (0x%x) - TLV Absent.\n",
+				__FUNCTION__, EXCL_MEM_LOCATION));
+	}
+
+	/* XXX: Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = dhd_os_get_img_fwreq(&fw, pfw_path);
+	if (bcmerror < 0) {
+		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+			bcmerror));
+		goto err;
+	}
+	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
+
+	/* Update the dongle image download block size depending on the F1 block size */
+#ifndef NDIS
+	if (sd_f1_blocksize == 512)
+		memblock_size = MAX_MEMBLOCK;
+#endif /* !NDIS */
+
+	memptr = memblock = MALLOC(bus->dhd->osh, memblock_size + DHD_SDALIGN);
+	if (memblock == NULL) {
+		DHD_ERROR(("%s: Failed to allocate memory %d bytes\n", __FUNCTION__,
+			memblock_size));
+		goto err;
+	}
+	if ((uint32)(uintptr)memblock % DHD_SDALIGN)
+		memptr += (DHD_SDALIGN - ((uint32)(uintptr)memblock % DHD_SDALIGN));
+
+	offset += startup_addr;
+	residual_len = fw->size;
+	while (residual_len) {
+		len = MIN(residual_len, MEMBLOCK);
+		bcopy((uint8 *)fw->data + buf_offset, (uint8 *)memptr, len);
+
+		/* store the reset instruction to be written in 0 */
+		if (offset == startup_addr) {
+			bus->resetinstr = *(((uint32*)memptr));
+			goto err;
+		}
+
+		offset += memblock_size;
+		if (offset >= offset_end) {
+			DHD_ERROR(("%s: invalid address access to %x (offset end: %x)\n",
+				__FUNCTION__, offset, offset_end));
+			bcmerror = BCME_ERROR;
+			goto err;
+		}
+		residual_len -= len;
+		buf_offset += len;
+	}
+
+err:
+	if (memblock)
+		MFREE(bus->dhd->osh, memblock, memblock_size + DHD_SDALIGN);
+
+	if (fw) {
+		dhd_os_close_img_fwreq(fw);
+	}
+
+	return bcmerror;
+}
+#else
 static int
 dhd_update_reset_instr(dhd_bus_t *bus, char *pfw_path)
 {
@@ -11271,7 +11482,140 @@ err:
 
 	return bcmerror;
 }
+#endif /* DHD_LINUX_STD_FW_API */
 
+#ifdef DHD_LINUX_STD_FW_API
+static int
+dhdsdio_sectionwise_fw_download(struct dhd_bus *bus, char *pfw_path)
+{
+	int bcmerror = -1;
+	int len;
+	uint8 *memblock = NULL, *memptr;
+	uint memblock_size = MEMBLOCK;
+	int dl_start, dl_end, section_size;
+	int idx = 0;
+	int offset = 0;
+	uint32 rem_size = 0;
+#if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
+	unsigned long initial_jiffies = 0;
+	uint firmware_sz = 0;
+#endif
+	//int offset_end = bus->ramsize;
+	const struct firmware *fw = NULL;
+	int buf_offset = 0, residual_len = 0;
+
+	int fw_all_sec_size = 0;
+	int total_fw_size = 0;
+
+	DHD_ERROR(("%s: download firmware %s\n", __FUNCTION__, pfw_path));
+
+	/* XXX: Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = dhd_os_get_img_fwreq(&fw, pfw_path);
+	if (bcmerror < 0) {
+		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+			bcmerror));
+		goto err;
+	}
+	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
+	residual_len = fw->size;
+
+	for (idx = 0; idx < metadata.fw_dl_loc.fw_sec_num; idx++) {
+		fw_all_sec_size += metadata.fw_dl_loc.dl_size[idx];
+	}
+
+	/* Additional 1 byte is for appending end marker to
+	 * FW Tag Information in the FW.
+	 */
+	total_fw_size = fw_all_sec_size + metadata.jump_value + tag_info_len +
+		METADATA_LEN + METADATA_VER_LEN + METADATA_JUMP_VALUE_LEN + 1;
+
+	if (residual_len > total_fw_size) {
+		DHD_ERROR(("%s: FW Size (%d bytes) Metadata FW Size (%d bytes) mismatch !\n",
+				__FUNCTION__, residual_len, total_fw_size));
+		goto err;
+	}
+
+#if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
+	initial_jiffies = jiffies;
+#endif
+
+	/* Update the dongle image download block size depending on the F1 block size */
+#ifndef NDIS
+	if (sd_f1_blocksize == 512)
+		memblock_size = MAX_MEMBLOCK;
+#endif /* !NDIS */
+
+	for (idx = 0; idx < metadata.fw_dl_loc.fw_sec_num; idx++) {
+
+		/* Set parameters for Section download */
+
+		/* Set the download offset location to start address of Section */
+		dl_start = metadata.fw_dl_loc.dl_start[idx];
+		dl_end = metadata.fw_dl_loc.dl_end[idx];
+
+		/* Update size of the section to be downloaded */
+		section_size = metadata.fw_dl_loc.dl_size[idx];
+
+		offset = dl_start;
+
+		/* Update download block size to section size */
+		memptr = memblock = MALLOC(bus->dhd->osh, memblock_size + DHD_SDALIGN);
+
+		if (memblock == NULL) {
+			DHD_ERROR(("%s: Failed to allocate memory %d bytes\n",
+					__FUNCTION__, memblock_size));
+			goto err;
+		}
+
+		if ((uint32)(uintptr)memblock % DHD_SDALIGN)
+			memptr += (DHD_SDALIGN - ((uint32)(uintptr)memblock % DHD_SDALIGN));
+
+		rem_size = section_size;
+
+		/* Download image */
+		while (offset < dl_end) {
+			len = (offset + memblock_size < dl_end) ? memblock_size : rem_size;
+
+			bcopy((uint8 *)fw->data + buf_offset, (uint8 *)memptr, len);
+			bcmerror = dhdsdio_membytes(bus, TRUE, offset, (uint8 *)memptr, len);
+			if (bcmerror) {
+				DHD_ERROR(("%s: error %d on writing %d membytes at 0x%08x\n",
+					   __FUNCTION__, bcmerror, memblock_size, offset));
+				goto err;
+			}
+
+			buf_offset += len;
+			offset += memblock_size;
+			rem_size -= memblock_size;
+
+#if defined(DHD_DEBUG_DOWNLOADTIME) || defined(BCMQT_HW)
+			firmware_sz += len;
+			DHD_ERROR(("FW Download Progress: %d%% \n", ((firmware_sz*100)/file_size)));
+#endif
+		}
+		if (memblock)
+			MFREE(bus->dhd->osh, memblock, memblock_size + DHD_SDALIGN);
+	}
+#if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
+	DHD_INFO(("Firmware download time for %u bytes: %u ms\n",
+			firmware_sz, jiffies_to_msecs(jiffies - initial_jiffies)));
+#endif
+	/* Update Reset Instruction */
+	dhd_update_reset_instr(bus, pfw_path);
+
+err:
+	if (memblock)
+		MFREE(bus->dhd->osh, memblock, memblock_size + DHD_SDALIGN);
+
+	if (fw) {
+		dhd_os_close_img_fwreq(fw);
+	}
+
+	return bcmerror;
+}
+#else
 static int
 dhdsdio_sectionwise_fw_download(struct dhd_bus *bus, char *pfw_path)
 {
@@ -11417,7 +11761,110 @@ err:
 
 	return bcmerror;
 }
+#endif /* DHD_LINUX_STD_FW_API */
 
+#ifdef DHD_LINUX_STD_FW_API
+static int
+dhdsdio_download_clm_file(dhd_bus_t *bus, char *path)
+{
+	int bcmerror = -1;
+	int offset = 0;
+	int len;
+	uint8 *memblock = NULL, *memptr;
+	uint memblock_size = MEMBLOCK;
+	const struct firmware *fw = NULL;
+	int buf_offset = 0, residual_len = 0;
+
+	if (path == NULL || path[0] == '\0') {
+		DHD_ERROR(("%s: no file\n", __FUNCTION__));
+		bcmerror = BCME_NOTFOUND;
+		goto err;
+	}
+
+	/* XXX: Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = dhd_os_get_img_fwreq(&fw, path);
+	if (bcmerror < 0) {
+		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
+			bcmerror));
+		goto err;
+	}
+	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
+	residual_len = fw->size;
+
+	if (residual_len > bus->ramsize) {
+		DHD_ERROR(("%s: FW Size (%d bytes) larger than RAM Size (%d bytes)!\n",
+				__FUNCTION__, residual_len, bus->ramsize));
+		goto err;
+	}
+
+	if (metadata.enabled == TRUE) {
+		if (metadata.clm_blob_loc.present == TRUE)
+			bus->clm_addr = metadata.clm_blob_loc.addr;
+		else if (metadata.clm_blob_loc.present == FALSE) {
+			DHD_ERROR(("%s: (0x%x) - TLV Absent.\n",
+					__FUNCTION__, CLM_BLOB_LOCATION));
+			bcmerror = BCME_BADOPTION;
+			goto err;
+		}
+	} else if (bus->clm_addr == 0) {
+		DHD_ERROR(("%s: Failed to retrieve download address! \n", __FUNCTION__));
+		bcmerror = BCME_UNSUPPORTED;
+		goto err;
+	}
+	DHD_ERROR(("download clmblob file: %s,0x%x.\n",
+		path, bus->clm_addr));
+
+	/* Update the dongle image download block size depending on the F1 block size */
+	if (sd_f1_blocksize == 512)
+		memblock_size = MAX_MEMBLOCK;
+
+	memptr = memblock = MALLOC(bus->dhd->osh, memblock_size + DHD_SDALIGN);
+	if (memblock == NULL) {
+		DHD_ERROR(("%s: Failed to allocate memory %d bytes\n", __FUNCTION__,
+			memblock_size));
+		goto err;
+	}
+	if ((uint32)(uintptr)memblock % DHD_SDALIGN)
+		memptr += (DHD_SDALIGN - ((uint32)(uintptr)memblock % DHD_SDALIGN));
+
+	offset += bus->clm_addr;
+
+	while (residual_len) {
+		len = MIN(residual_len, memblock_size);
+		bcopy((uint8 *)fw->data + buf_offset, (uint8 *)memptr, len);
+
+		bcmerror = dhdsdio_membytes(bus, TRUE, offset, memptr, len);
+		DHD_INFO(("%s: Writing %d membytes at 0x%08x\n",
+			__FUNCTION__, len, offset));
+		if (bcmerror) {
+			DHD_ERROR(("%s: error %d on writing %d membytes at 0x%08x\n",
+				__FUNCTION__, bcmerror, memblock_size, offset));
+			goto err;
+		}
+
+		residual_len -= len;
+		buf_offset += len;
+		offset += memblock_size;
+		if ((offset - bus->clm_addr) >= fw->size)
+			break;
+	}
+
+err:
+	if (memblock)
+		MFREE(bus->dhd->osh, memblock, memblock_size + DHD_SDALIGN);
+
+	if (fw) {
+		dhd_os_close_img_fwreq(fw);
+	}
+
+	if (bcmerror)
+		bus->clm_addr = 0;
+
+	return bcmerror;
+} /* dhdsdio_download_clm_file */
+#else
 static int
 dhdsdio_download_clm_file(dhd_bus_t *bus, char *path)
 {
@@ -11520,6 +11967,8 @@ err:
 
 	return bcmerror;
 } /* dhdsdio_download_clm_file */
+#endif /* DHD_LINUX_STD_FW_API */
+
 #endif /* DHD_METADATA_DOWNLOAD */
 
 #ifdef DHD_UCODE_DOWNLOAD
@@ -11952,6 +12401,14 @@ _dhdsdio_download_firmware(struct dhd_bus *bus)
 
 #ifdef DHD_METADATA_DOWNLOAD
 	if ((metadata.enabled == TRUE) && (metadata.clm_blob_loc.present == TRUE)) {
+		char *clm_blob_path;
+
+#if defined(DHD_AUTOSEL_BINARY_FILENAME)
+		dhd_autosel_blob_name(bus->dhd, &clm_blob_path);
+		/* update clm path to sdio bus */
+		dhd_bus_update_clm_path(bus, clm_blob_path);
+#endif /* DHD_AUTOSEL_BINARY_FILENAME */
+
 #ifdef DHD_DEBUG_DOWNLOADTIME
 		initial_jiffies = jiffies;
 #endif
