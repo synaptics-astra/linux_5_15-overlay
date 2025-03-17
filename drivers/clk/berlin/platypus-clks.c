@@ -63,7 +63,7 @@ static const struct clk_desc platypus_descs[] = {
 	{ "periftest200mg0clk",		0x104 },
 	{ "periftest200mg1clk",		0x108 },
 	{ "periftest500mg0clk",		0x10c },
-	{ "aiosysclk",			0x110 },
+	{ "aiosysclk",			0x110 , CLK_IS_CRITICAL },
 	{ "usimclk",			0x114 },
 	{ "periftest50mg0clk",		0x118 },
 	{ "dspsysclk",			0x11c },

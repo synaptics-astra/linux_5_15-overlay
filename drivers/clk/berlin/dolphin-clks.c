@@ -74,7 +74,7 @@ static const struct clk_desc dolphin_descs[] = {
 	{ "periftest200mg1clk",		0x148 },
 	{ "periftest500mg0clk",		0x14c },
 	{ "txescclk",			0x150 },
-	{ "aiosysclk",			0x154 },
+	{ "aiosysclk",			0x154, CLK_IS_CRITICAL },
 };
 
 static int dolphin_clk_setup(struct platform_device *pdev)
