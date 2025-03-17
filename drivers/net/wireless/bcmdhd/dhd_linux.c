@@ -12415,6 +12415,11 @@ dhd_optimised_preinit_ioctls(dhd_pub_t * dhd)
 			goto done;
 		}
 	}
+#else
+       if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
+               DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
+               goto done;
+       }
 #endif /* DHD_METADATA_DOWNLOAD */
 
 	DHD_ERROR(("Firmware up: op_mode=0x%04x, MAC="MACDBG"\n",
@@ -13369,6 +13374,11 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 			goto done;
 		}
 	}
+#else
+       if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
+               DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
+               goto done;
+       }
 #endif /* DHD_METADATA_DOWNLOAD */
 
 	/* get a capabilities from firmware */
@@ -13795,6 +13805,11 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 			goto done;
 		}
         }
+#else
+       if ((ret = dhd_apply_default_clm(dhd, clm_path)) < 0) {
+               DHD_ERROR(("%s: CLM set failed. Abort initialization.\n", __FUNCTION__));
+               goto done;
+       }
 #endif /* DHD_METADATA_DOWNLOAD */
 
 #if defined(KEEP_ALIVE)
