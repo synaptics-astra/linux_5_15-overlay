@@ -378,8 +378,10 @@ struct drm_connector *syna_hdmi_connector_create(struct drm_device *dev)
 		return ERR_PTR(-ENOMEM);
 
 	retVal = syna_hdmi_tx_read_config(syna_hdmi);
-	if (retVal)
+	if (retVal) {
+		kfree(syna_hdmi);
 		return ERR_PTR(retVal);
+	}
 
 	syna_hdmi->drm_priv = dev->dev_private;
 	syna_hdmi->drm_priv->modeset_enabled =

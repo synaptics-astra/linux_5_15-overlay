@@ -6,7 +6,7 @@
 
 #include "vpp_res_info.h"
 
-RESOLUTION_INFO m_resinfo_table[MAX_NUM_RESS] = {
+static const RESOLUTION_INFO m_resinfo_table[MAX_NUM_RESS] = {
 	/* { active_width, active_height, width, height, hfrontporch, hsyncwidth, hbackporch, vfrontporch, vsyncwidth, vbackporch, type, scan, frame_rate, flag_3d, freq, pts_per_cnt_4 } */
 	/*  0: RES_NTSC_M              */ {     720,          480,         858,    525,    19,          62,         57,         4,           3,          15,   TYPE_SD,   SCAN_INTERLACED, FRAME_RATE_59P94,    0,  27000,  6006 },
 	/*  1: RES_NTSC_J              */ {     720,          480,         858,    525,    19,          62,         57,         4,           3,          15,   TYPE_SD,   SCAN_INTERLACED, FRAME_RATE_59P94,    0,  27000,  6006 },
@@ -79,7 +79,7 @@ RESOLUTION_INFO m_resinfo_table[MAX_NUM_RESS] = {
 	/* RES_RESET   */ {       0,            0,            1,      1,     0,          0,           0,        0,           0,           0,         0,                0, 0,    0 }
 };
 
-int syna_get_fps_map (int fps)
+static int syna_get_fps_map (int fps)
 {
 	switch (fps) {
 		case 24: return FRAME_RATE_24;

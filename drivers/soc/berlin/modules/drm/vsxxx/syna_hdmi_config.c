@@ -25,12 +25,14 @@ int syna_hdmi_tx_read_config(struct syna_conn_hdmi *syna_hdmi)
             (syna_hdmi->count_format_supported > MAX_NUM_RESS)) {
                 DRM_ERROR("invalid format support passed in via dts:%d\n",
                           syna_hdmi->count_format_supported);
+		of_node_put(hdmi_node);
                 return -EINVAL;
         }
 
         syna_hdmi->supported_formats = kzalloc(syna_hdmi->count_format_supported, GFP_KERNEL);
         if (!syna_hdmi->supported_formats) {
                 DRM_ERROR("error allocating memory for storing formats\n");
+		of_node_put(hdmi_node);
                 return -ENOMEM;
         }
 
