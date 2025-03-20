@@ -11812,29 +11812,29 @@ dhd_ota_buf_clean(dhd_pub_t *dhdp)
 /* default FW/NV/CLM is for pcie bus, use keywords '_sd_' to distinguish sdio bus */
 #if defined(DHD_AUTOSEL_BINARY_FILENAME)
 static chip_name_map_t chip_name_map[] = {
-	/* ChipID	Rev		FW Name		NVRAM Name	BLOB Name  */
+/*   ChipID           Rev   FW_Name                NVRAM_Name              BLOB_Name                CERT_Name  */
 #ifndef BCMSDIO
-	{BCM43752_CHIP_ID, 0x2, "fw_bcm43752.bin",    "bcmdhd_43752.cal",  "bcmdhd_clm_43752.blob"},
-	{BCM43756_CHIP_ID, 0x4, "fw_bcm43756.bin",    "bcmdhd_43756.cal",  "bcmdhd_clm_43756.blob"},
-	{BCM43756_CHIP_ID, 0x6, "fw_bcm43756e.bin",   "bcmdhd_43756e.cal", "bcmdhd_clm_43756e.blob"},
-	{BCM43711_CHIP_ID, 0x0, "fw_bcm43711.bin",    "bcmdhd_43711.cal",  "bcmdhd_clm_43711.blob"},
-	{BCM4345_CHIP_ID,  0x9, "fw_bcm43456.bin",    "bcmdhd_43456.cal",   NULL},
-	{BCM4381_CHIP_ID,  0x0, "fw_bcm4381.bin",     "bcmdhd_4381.cal",   "bcmdhd_clm_4381.blob"},
-	{BCM4381_CHIP_ID,  0x1, "fw_bcm4381.bin",     "bcmdhd_4381.cal",   "bcmdhd_clm_4381.blob"},
-	{BCM4382_CHIP_ID,  0x1, "fw_bcm4382.bin",     "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
-	{BCM4382_CHIP_ID,  0x2, "fw_bcm4382.bin",     "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
-	{BCM4382_CHIP_ID,  0x3, "fw_bcm4382.bin",     "bcmdhd_4382.cal",   "bcmdhd_clm_4382.blob"},
+	{BCM43752_CHIP_ID, 0x2, "fw_bcm43752.bin",     "bcmdhd_43752.cal",     "bcmdhd_clm_43752.blob",  NULL},
+	{BCM43756_CHIP_ID, 0x4, "fw_bcm43756.bin",     "bcmdhd_43756.cal",     "bcmdhd_clm_43756.blob",  NULL},
+	{BCM43756_CHIP_ID, 0x6, "fw_bcm43756e.bin",    "bcmdhd_43756e.cal",    "bcmdhd_clm_43756e.blob", NULL},
+	{BCM43711_CHIP_ID, 0x0, "fw_bcm43711.bin",     "bcmdhd_43711.cal",     "bcmdhd_clm_43711.blob",  NULL},
+	{BCM4345_CHIP_ID,  0x9, "fw_bcm43456.bin",     "bcmdhd_43456.cal",     NULL,                     NULL},
+	{BCM4381_CHIP_ID,  0x0, "fw_bcm4381.bin",      "bcmdhd_4381.cal",      "bcmdhd_clm_4381.blob",   NULL},
+	{BCM4381_CHIP_ID,  0x1, "fw_bcm4381.bin",      "bcmdhd_4381.cal",      "bcmdhd_clm_4381.blob",   NULL},
+	{BCM4382_CHIP_ID,  0x1, "fw_bcm4382.bin",      "bcmdhd_4382.cal",      "bcmdhd_clm_4382.blob",   NULL},
+	{BCM4382_CHIP_ID,  0x2, "fw_bcm4382.bin",      "bcmdhd_4382.cal",      "bcmdhd_clm_4382.blob",   NULL},
+	{BCM4382_CHIP_ID,  0x3, "fw_bcm4382.bin",      "bcmdhd_4382.cal",      "bcmdhd_clm_4382.blob",   NULL},
 #else
-	{BCM43752_CHIP_ID, 0x2, "fw_sd_bcm43752.bin", "bcmdhd_sd_43752.cal",  "bcmdhd_clm_43752.blob"},
-	{BCM43756_CHIP_ID, 0x4, "fw_sd_bcm43756.bin", "bcmdhd_sd_43756.cal",  "bcmdhd_clm_43756.blob"},
-	{BCM43756_CHIP_ID, 0x6, "fw_sd_bcm43756e.bin", "bcmdhd_sd_43756e.cal", "bcmdhd_clm_43756e.blob"},
-	{BCM43711_CHIP_ID, 0x0, "fw_sd_bcm43711.bin", "bcmdhd_sd_43711.cal",  "bcmdhd_clm_43711.blob"},
-	{BCM4345_CHIP_ID,  0x9, "fw_sd_bcm43456.bin", "bcmdhd_sd_43456.cal",   NULL},
-	{BCM4612_CHIP_ID,  0x1, "fw_sd_bcm4612.bin",  "bcmdhd_sd_4612.cal",   "bcmdhd_clm_4612.blob"},
+	{BCM43752_CHIP_ID, 0x2, "fw_sd_bcm43752.bin",  "bcmdhd_sd_43752.cal",  "bcmdhd_clm_43752.blob",  NULL},
+	{BCM43756_CHIP_ID, 0x4, "fw_sd_bcm43756.bin",  "bcmdhd_sd_43756.cal",  "bcmdhd_clm_43756.blob",  NULL},
+	{BCM43756_CHIP_ID, 0x6, "fw_sd_bcm43756e.bin", "bcmdhd_sd_43756e.cal", "bcmdhd_clm_43756e.blob", NULL},
+	{BCM43711_CHIP_ID, 0x0, "fw_sd_bcm43711.bin",  "bcmdhd_sd_43711.cal",  "bcmdhd_clm_43711.blob",  NULL},
+	{BCM4345_CHIP_ID,  0x9, "fw_sd_bcm43456.bin",  "bcmdhd_sd_43456.cal",  NULL,                     NULL},
+	{BCM4612_CHIP_ID,  0x1, "fw_sd_bcm4612.bin",   "bcmdhd_sd_4612.cal",   "bcmdhd_clm_4612.blob",   "4612a1-root.cert.bin"},
 #endif
 };
 
-int dhd_autosel_fwnv_name(dhd_pub_t *dhd, char *fw_path, char *nv_path)
+int dhd_autosel_fwnv_name(dhd_pub_t *dhd, char *fw_path, char *nv_path, char* sig_cert_path)
 {
 	int i, maxsize;
 	uint chip, chiprev;
@@ -11851,6 +11851,9 @@ int dhd_autosel_fwnv_name(dhd_pub_t *dhd, char *fw_path, char *nv_path)
 			DHD_ERROR(("%s: Found 0x%x:0x%x\n", __FUNCTION__, row->chip, row->chiprev));
 			strcpy(fw_path, row->chip_name);
 			strcpy(nv_path, row->nvram_name);
+			if (NULL != row->sig_cert_name) {
+				strcpy(sig_cert_path, row->sig_cert_name);
+			}
 			break;
 		}
 	}

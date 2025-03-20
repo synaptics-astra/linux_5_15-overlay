@@ -4860,9 +4860,10 @@ typedef struct chip_name_map_t {
 	char *chip_name;
 	char *nvram_name;
 	char *blob_name;
+	char *sig_cert_name;
 } chip_name_map_t;
 
-int dhd_autosel_fwnv_name(dhd_pub_t *dhd, char *fw_path, char *nv_path);
+int dhd_autosel_fwnv_name(dhd_pub_t *dhd, char *fw_path, char *nv_path, char* sig_cert_path);
 int dhd_autosel_blob_name(dhd_pub_t *dhd, char **blob_path);
 #endif /* DHD_AUTOSEL_BINARY_FILENAME */
 

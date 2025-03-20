@@ -11019,7 +11019,7 @@ bool dhd_update_fw_nv_path(dhd_info_t *dhdinfo)
 		return FALSE;
 	}
 	if (dhdinfo->sig_path[0] == '\0') {
-		DHD_ERROR(("signature path not found\n"));
+		DHD_INFO(("signature path not found\n"));
 	}
 #ifdef BL_RAM_BOOT
 	if (dhdinfo->boot_path[0] == '\0') {

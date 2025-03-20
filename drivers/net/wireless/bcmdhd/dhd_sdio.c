@@ -5660,6 +5660,9 @@ sig_file_download_addr(struct dhd_bus *bus)
 static int
 dhdsdio_verify_sig_file_size(dhd_bus_t *bus, char *path)
 {
+#ifdef DHD_LINUX_STD_FW_API
+	const struct firmware *fw = NULL;
+#endif /* DHD_LINUX_STD_FW_API */
 	int bcmerror = BCME_OK;
 	void *filep = NULL;
 	uint8 buf[SIG_HEADER_LEN];
@@ -5671,6 +5674,14 @@ dhdsdio_verify_sig_file_size(dhd_bus_t *bus, char *path)
 		goto exit;
 	}
 
+#ifdef DHD_LINUX_STD_FW_API
+	bcmerror = dhd_os_get_img_fwreq(&fw, bus->fwsig_filename);
+	if (bcmerror < 0) {
+		goto exit;
+	}
+	sig_act_size  = fw->size;
+	filep = (void *)fw;
+#else
 	/* Open file, set File Pointer */
 	filep = dhd_os_open_image1(bus->dhd, path);
 
@@ -5682,13 +5693,24 @@ dhdsdio_verify_sig_file_size(dhd_bus_t *bus, char *path)
 
 	/* Fetch File Size */
 	sig_act_size = dhd_os_get_image_size(filep);
+#endif /* DHD_LINUX_STD_FW_API */
 
 	/* Read the first 'X' bytes of the file to a buffer */
 	memset(buf, 0, SIG_HEADER_LEN);
+
+#ifdef DHD_LINUX_STD_FW_API
+	bcmerror = memcpy_s(buf, SIG_HEADER_LEN, fw->data, SIG_HEADER_LEN);
+	if (bcmerror != BCME_OK) {
+		DHD_ERROR(("%s: memcpy_s failed, err : %d\n",
+				__FUNCTION__, bcmerror));
+		goto exit;
+	}
+#else
 	if (dhd_os_get_image_block(buf, SIG_HEADER_LEN, filep) < 0) {
 		bcmerror = BCME_ERROR;
 		goto exit;
 	}
+#endif /* DHD_LINUX_STD_FW_API */
 
 	for (i = SIG_HEADER_LEN - 1; i >= SIG_HEADER_LEN - SIG_SIZE_LEN; i--) {
 		sig_exp_size = (sig_exp_size << 8) | buf[i];
@@ -5698,15 +5720,21 @@ dhdsdio_verify_sig_file_size(dhd_bus_t *bus, char *path)
 
 	if (sig_exp_size != sig_act_size)
 	{
-		DHD_ERROR(("%s: SIG FILE Size Mismatch ! \n", __FUNCTION__));
+		DHD_ERROR(("%s: SIG FILE Size Mismatch %d!=%d! \n", __FUNCTION__, sig_exp_size, sig_act_size));
 		bcmerror = BCME_ERROR;
 		goto exit;
 	}
 
 exit:
+#ifdef DHD_LINUX_STD_FW_API
+	if (fw) {
+		dhd_os_close_img_fwreq(fw);
+	}
+#else
 	if (filep) {
 		dhd_os_close_image1(bus->dhd, filep);
 	}
+#endif /* DHD_LINUX_STD_FW_API */
 	return bcmerror;
 }
 
@@ -5714,6 +5742,9 @@ exit:
 static int
 dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 {
+#ifdef DHD_LINUX_STD_FW_API
+		const struct firmware *fw = NULL;
+#endif /* DHD_LINUX_STD_FW_API */
 	int bcmerror = BCME_OK;
 	void *filep = NULL;
 	uint8 *srcbuf = NULL;
@@ -5727,6 +5758,14 @@ dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 		goto exit;
 	}
 
+#ifdef DHD_LINUX_STD_FW_API
+	bcmerror = dhd_os_get_img_fwreq(&fw, bus->fwsig_filename);
+	if (bcmerror < 0) {
+		goto exit;
+	}
+	srcsize  = fw->size;
+	filep = (void *)fw;
+#else
 	/* Open file, get size */
 	filep = dhd_os_open_image1(bus->dhd, path);
 	if (filep == NULL) {
@@ -5740,6 +5779,8 @@ dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 		bcmerror = BCME_BUFTOOSHORT;
 		goto exit;
 	}
+#endif /* DHD_LINUX_STD_FW_API */
+
 	dest_size = ROUNDUP(srcsize, 8);
 
 	/* Allocate src buffer, read in the entire file */
@@ -5748,12 +5789,22 @@ dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 		bcmerror = BCME_NOMEM;
 		goto exit;
 	}
+
+#ifdef DHD_LINUX_STD_FW_API
+	bcmerror = memcpy_s(srcbuf, srcsize, fw->data, srcsize);
+	if (bcmerror != BCME_OK) {
+		DHD_ERROR(("%s: memcpy_s failed, err : %d\n",
+				__FUNCTION__, bcmerror));
+		goto exit;
+	}
+#else
 	len = dhd_os_get_image_block(srcbuf, srcsize, filep);
 	if (len != srcsize) {
 		DHD_ERROR(("%s: dhd_os_get_image_block failed (%d)\n", __FUNCTION__, len));
 		bcmerror = BCME_BADLEN;
 		goto exit;
 	}
+#endif /* DHD_LINUX_STD_FW_API */
 
 #ifdef DHD_METADATA_DOWNLOAD
 	if ((metadata.enabled == TRUE) && (metadata.sign_file.present == TRUE)) {
@@ -5772,9 +5823,16 @@ dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 	bus->fwsig_download_len = dest_size;
 
 exit:
+#ifdef DHD_LINUX_STD_FW_API
+	if (fw) {
+		dhd_os_close_img_fwreq(fw);
+	}
+#else
 	if (filep) {
 		dhd_os_close_image1(bus->dhd, filep);
 	}
+#endif /* DHD_LINUX_STD_FW_API */
+
 	if (srcbuf) {
 		MFREE(bus->dhd->osh, srcbuf, dest_size);
 	}
@@ -9719,11 +9777,11 @@ dhd_bus_download_firmware(struct dhd_bus *bus, osl_t *osh, char *pfw_path,
 	bus->nv_path = pnv_path;
 
 #if defined(DHD_AUTOSEL_BINARY_FILENAME)
-	dhd_autosel_fwnv_name(bus->dhd, bus->fw_path, bus->nv_path);
+	dhd_autosel_fwnv_name(bus->dhd, bus->fw_path, bus->nv_path, bus->fwsig_filename);
 #endif /* DHD_AUTOSEL_BINARY_FILENAME */
 
 #ifdef FW_SIGNATURE
-	strlcpy(bus->fwsig_filename, psig_path, sizeof(bus->fwsig_filename));
+	//strlcpy(bus->fwsig_filename, psig_path, sizeof(bus->fwsig_filename));
 
 	DHD_ERROR(("%s: firmware path=%s, nvram path=%s sig path:%s\n",
 			__FUNCTION__, bus->fw_path, bus->nv_path, bus->fwsig_filename));
