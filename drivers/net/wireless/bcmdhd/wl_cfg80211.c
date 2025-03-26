@@ -4538,6 +4538,14 @@ wl_set_wpa_version(struct net_device *dev, struct cfg80211_connect_params *sme)
 	else if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_2)
 		val = WPA2_AUTH_PSK|
 			WPA2_AUTH_UNSPECIFIED;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 3, 0))
+        else if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_3) {
+                /* default to enterprise. set_key_mgmt func will parse and update
+                 * the right AKM
+                 */
+                val = WPA2_AUTH_UNSPECIFIED;
+        }
+#endif /* LINUX VER >= 5.3 */
 	else
 		val = WPA_AUTH_DISABLED;
 
@@ -5457,8 +5465,11 @@ wl_set_set_sharedkey(struct net_device *dev,
 		WL_DBG(("wpa_versions 0x%x cipher_pairwise 0x%x\n",
 			sec->wpa_versions, sec->cipher_pairwise));
 		if (!(sec->wpa_versions & (NL80211_WPA_VERSION_1 |
-			NL80211_WPA_VERSION_2)) &&
-
+			NL80211_WPA_VERSION_2 |
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 3, 0))
+			NL80211_WPA_VERSION_3 |
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(5, 3, 0) */
+			0)) &&
 #ifdef BCMWAPI_WPI
 			!is_wapi(sec->cipher_pairwise) &&
 #endif
