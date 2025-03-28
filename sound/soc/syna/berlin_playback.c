@@ -382,6 +382,10 @@ static void berlin_playback_trigger_stop(struct snd_pcm_substream *ss)
 	DhubChannelClear(bp->chip->dhub, get_chanid(bp), 0);
 	channel_enable(bp->chip->dhub, get_chanid(bp), false);
 
+	//dHub channel is cleared and disabled, so clear DMA pending flag
+	bp->ma_dma_pending = false;
+	bp->spdif_dma_pending = false;
+
 	if (bp->output_mode & HDMIO_MODE)
 		bp->hdmi_spdif_frames = 0;
 	if (bp->output_mode & SPDIFO_MODE) {
