@@ -45,10 +45,12 @@ static int syna_lcdc_add_extra_modes(struct drm_connector *connector)
 			 of_drm_find_panel(of_find_compatible_node(NULL, NULL, "syna,drm-lcdc")):\
 			 of_drm_find_panel(of_find_compatible_node(NULL, NULL, "syna,drm-dsi")));
 
-		if (!IS_ERR(dev_priv->panel[i]))
+		if (!IS_ERR(dev_priv->panel[i])) {
 			drm_panel_get_modes(dev_priv->panel[i], connector);
-
-		num_modes++;
+			num_modes++;
+		} else {
+			connector->status = connector_status_disconnected;
+		}
 	}
 
 	return num_modes;
