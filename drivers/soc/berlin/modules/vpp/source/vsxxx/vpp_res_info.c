@@ -123,7 +123,7 @@ RESOLUTION_INFO* syna_get_res_info(int res_index)
 	RESOLUTION_INFO *res_info = (RESOLUTION_INFO*) NULL;
 
 	if (res_index < RES_MAX_4Kx2K)
-		res_info = &m_resinfo_table[res_index];
+		res_info = (RESOLUTION_INFO*) &m_resinfo_table[res_index];
 
 	return res_info;
 }
