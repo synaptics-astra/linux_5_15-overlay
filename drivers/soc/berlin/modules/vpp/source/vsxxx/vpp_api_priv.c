@@ -292,7 +292,7 @@ static int VPP_Init_Recovery_vpp_ta(VPP_MEM_LIST *vpp_shm_list,
 	wrap_MV_VPPOBJ_SetDispOutParams(&dispParams, CPCB_1);
 
 	if (dispParams.uiDisplayMode != VPP_VOUT_SINGLE_MODE_SEC) {
-		res = wrap_MV_VPPOBJ_GetHDMISinkCaps(&sinkCaps);
+		res = wrap_MV_VPPOBJ_GetHDMISinkFeatureMap(&sinkCaps);
 		if (res == MV_VPP_OK) {
 			// Keep bootup mode matching fixedModeSetting configuration
 			if (sinkCaps & ((1<<VPP_HDMI_SINKCAP_BITMASK_FULL4K)|(1<<VPP_HDMI_SINKCAP_BITMASK_4K30))) {

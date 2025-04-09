@@ -1383,7 +1383,12 @@ int VPP_CA_PassShm_OutBuffer(void *pOutBuffer, unsigned int shmCmdId, unsigned i
 
 	mutex_lock(&(TAVPPInstance[index].shm_mutex));
 	Ret = VPP_CA_PassShm(pShm,shmCmdId, sOutBufferSize);
-	memcpy(pOutBuffer,pShm->buffer,sOutBufferSize);
+	if(!Ret) {
+		if(pShm)
+			memcpy(pOutBuffer,pShm->buffer,sOutBufferSize);
+	} else {
+		pr_err("VPP_CA_PassShm Fail\n err:%d",Ret);
+	}
 	mutex_unlock(&(TAVPPInstance[index].shm_mutex));
 
 	return Ret;

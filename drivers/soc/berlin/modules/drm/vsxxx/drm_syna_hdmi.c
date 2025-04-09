@@ -272,7 +272,7 @@ static int syna_configure_def_res(void)
 	MV_VPP_GetDispOutParams(CPCB_1, &dispParams);
 
 	/*configure the default resolution set on HDMI connection*/
-	retVal = wrap_MV_VPPOBJ_GetHDMISinkCaps(&sinkCaps);
+	retVal = wrap_MV_VPPOBJ_GetHDMISinkFeatureMap(&sinkCaps);
 	if ((retVal == MV_VPP_OK)) {
 
 		/*Fixed mode only: Hardcode resolution to 4K30 on 4K TV, otherwise to 1080p60*/
@@ -308,6 +308,8 @@ static int syna_configure_def_res(void)
 			DRM_DEBUG_DRIVER("%s:%d: MV_VPP_SetDisplayResolution FAILED, error: 0x%x\n",
 					__func__, __LINE__, retVal);
 			/* don't handle error */
+	} else {
+		DRM_ERROR("wrap_MV_VPPOBJ_GetHDMISinkFeatureMap FAIL with %d\n",retVal);
 	}
 
 	return retVal;

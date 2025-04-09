@@ -197,11 +197,6 @@ int __weak TZ_MV_VPPOBJ_GetHPDStatus(unsigned char *pHpdStatus)
 	return 0;
 }
 
-int __weak TZ_MV_VPPOBJ_GetHDMISinkCaps(VPP_HDMI_SINK_CAPS *pSinkCaps)
-{
-	return 0;
-}
-
 int __weak TZ_MV_VPPOBJ_GetBlockStatus(ENUM_VPP_BLOCK blkId, int blkSubID, int *status)
 {
 	return 0;
@@ -215,4 +210,9 @@ int __weak TZ_MV_VPPOBJ_GetDispWindow(int planeID, VPP_WIN *win, VPP_WIN_ATTR *a
 int __weak TZ_MV_VPPOBJ_GetRefWindow(int planeID, VPP_WIN *win)
 {
 	return 0;
+}
+
+int __weak TZ_MV_VPPOBJ_GetHDMISinkFeatureMap(VPP_HDMI_SINK_CAPS *pSinkFeatureMap)
+{
+        return 0;
 }

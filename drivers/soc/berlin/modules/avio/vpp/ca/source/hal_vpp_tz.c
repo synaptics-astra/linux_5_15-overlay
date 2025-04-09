@@ -569,11 +569,6 @@ int TZ_MV_VPPOBJ_GetHPDStatus(unsigned char *pHpdStatus)
 	return VPP_CA_GetHPDStatus(pHpdStatus);
 }
 
-int TZ_MV_VPPOBJ_GetHDMISinkCaps(VPP_HDMI_SINK_CAPS *pSinkCaps)
-{
-	return VPP_CA_PassShm_OutBuffer(pSinkCaps, GET_HDMI_SINKCAPS, sizeof(VPP_HDMI_SINK_CAPS));
-}
-
 int TZ_MV_VPPOBJ_GetBlockStatus(ENUM_VPP_BLOCK blkId, int blkSubID, int *status)
 {
 	return VPP_CA_GetBlockStatus(VPP_BLOCK_CPCB_TG, blkSubID, status);
@@ -590,4 +585,9 @@ int TZ_MV_VPPOBJ_GetRefWindow(int planeID, VPP_WIN *win)
 {
 	return VPP_CA_GetRefWindow(planeID,
 				&win->x, &win->y, &win->width, &win->height);
+}
+
+int TZ_MV_VPPOBJ_GetHDMISinkFeatureMap(VPP_HDMI_SINK_CAPS *pSinkFeatureMap)
+{
+	return VPP_CA_PassShm_OutBuffer(pSinkFeatureMap, GET_HDMI_SINKFEATUREMAP, sizeof(VPP_HDMI_SINK_CAPS));
 }

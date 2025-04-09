@@ -59,10 +59,10 @@ int TZ_MV_VPPOBJ_LoadMipiConfig(VPP_MIPI_LOAD_CONFIG *pConfigParams);
 int TZ_MV_VPPOBJ_SetDispOutParams(void *pdispParams, int size);
 int TZ_MV_VPPOBJ_GetHDMIRawEdid(VPP_HDMI_RAW_EDID *pRawEdid);
 int TZ_MV_VPPOBJ_GetHPDStatus(unsigned char *pHpdStatus);
-int TZ_MV_VPPOBJ_GetHDMISinkCaps(VPP_HDMI_SINK_CAPS *pSinkCaps);
 int TZ_MV_VPPOBJ_GetBlockStatus(ENUM_VPP_BLOCK blkId, int blkSubID, int *status);
 int TZ_MV_VPPOBJ_GetDispWindow(int planeID, VPP_WIN *win, VPP_WIN_ATTR *attr);
 int TZ_MV_VPPOBJ_GetRefWindow(int planeID, VPP_WIN *win);
+int TZ_MV_VPPOBJ_GetHDMISinkFeatureMap(VPP_HDMI_SINK_CAPS *pSinkFeatureMap);
 #ifdef __cplusplus
 }
 #endif
