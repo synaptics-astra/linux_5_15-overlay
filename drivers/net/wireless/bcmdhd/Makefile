@@ -770,7 +770,7 @@ endif
 
 ifneq ($(CONFIG_BCMDHD_SDIO),)
   DHDOFILES += bcmsdh.o bcmsdh_linux.o bcmsdh_sdmmc.o bcmsdh_sdmmc_linux.o
-  DHDOFILES += dhd_cdc.o dhd_wlfc.o dhd_sdio.o
+  DHDOFILES += dhd_cdc.o dhd_wlfc.o dhd_sdio.o fwpkg_utils.o
 endif
 
 ifneq ($(CONFIG_BCMDHD_PCIE),)

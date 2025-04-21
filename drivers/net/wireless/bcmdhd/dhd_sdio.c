@@ -109,7 +109,7 @@
 #include <dngl_rtlv.h>
 #include <bcm_fwsign.h>
 #endif /* FW_SIGNATURE */
-
+#include <fwpkg_utils.h>
 #include <sbgci.h>
 
 bool dhd_mp_halting(dhd_pub_t *dhdp);
@@ -517,6 +517,7 @@ typedef struct dhd_bus {
 	char bootloader_filename[DHD_FILENAME_MAX];     /* Name of bootloader image file */
 	uint32 bootloader_addr;	 /* Dongle address of bootloader download */
 #endif /* FW_SIGNATURE */
+	fwpkg_info_t fwpkg;		/* combined fw package info structure */
 	uint32		otp_addr;	/* module_param: dst_addr to otp file */
 	uint32		clm_addr;	/* module_param: dst_addr to clm blob file */
 #ifdef BL_CONS_LOG
@@ -5658,10 +5659,38 @@ sig_file_download_addr(struct dhd_bus *bus)
 }
 
 static int
+open_signature_img(dhd_bus_t *bus, char *path, void **filep)
+{
+	int bcmerror = BCME_OK;
+	fwpkg_info_t *fwpkg = NULL;
+	int sig_act_size = 0;
+
+	bcmerror = fwpkg_init(&bus->fwpkg, path);
+	if (bcmerror == BCME_ERROR) {
+		goto exit;
+	}
+	fwpkg = &bus->fwpkg;
+
+	/* Open file, get size */
+	bcmerror = fwpkg_open_signature_img(fwpkg, path, filep);
+	if (bcmerror == BCME_ERROR) {
+		DHD_ERROR(("%s: error opening file %s\n", __FUNCTION__, path));
+		goto exit;
+	}
+
+	/* Fetch File Size */
+	sig_act_size = fwpkg_get_signature_img_size(fwpkg);
+
+exit:
+	return sig_act_size;
+}
+
+static int
 dhdsdio_verify_sig_file_size(dhd_bus_t *bus, char *path)
 {
 #ifdef DHD_LINUX_STD_FW_API
 	const struct firmware *fw = NULL;
+	int offset = 0;
 #endif /* DHD_LINUX_STD_FW_API */
 	int bcmerror = BCME_OK;
 	void *filep = NULL;
@@ -5674,32 +5703,20 @@ dhdsdio_verify_sig_file_size(dhd_bus_t *bus, char *path)
 		goto exit;
 	}
 
-#ifdef DHD_LINUX_STD_FW_API
-	bcmerror = dhd_os_get_img_fwreq(&fw, bus->fwsig_filename);
-	if (bcmerror < 0) {
-		goto exit;
-	}
-	sig_act_size  = fw->size;
-	filep = (void *)fw;
-#else
-	/* Open file, set File Pointer */
-	filep = dhd_os_open_image1(bus->dhd, path);
-
-	if (filep == NULL) {
-		DHD_ERROR(("%s: error opening file %s\n", __FUNCTION__, path));
+	/* Open file, get size and set File Pointer */
+	if (!(sig_act_size = open_signature_img(bus, path, &filep))) {
+		DHD_ERROR(("%s: open failed\n", __FUNCTION__));
 		bcmerror = BCME_NOTFOUND;
 		goto exit;
 	}
-
-	/* Fetch File Size */
-	sig_act_size = dhd_os_get_image_size(filep);
-#endif /* DHD_LINUX_STD_FW_API */
 
 	/* Read the first 'X' bytes of the file to a buffer */
 	memset(buf, 0, SIG_HEADER_LEN);
 
 #ifdef DHD_LINUX_STD_FW_API
-	bcmerror = memcpy_s(buf, SIG_HEADER_LEN, fw->data, SIG_HEADER_LEN);
+	fw = (struct firmware *)filep;
+	offset = fwpkg_get_unit_offset(&bus->fwpkg, FWPKG_TAG_SIG);
+	bcmerror = memcpy_s(buf, SIG_HEADER_LEN, &(fw->data[offset]), SIG_HEADER_LEN);
 	if (bcmerror != BCME_OK) {
 		DHD_ERROR(("%s: memcpy_s failed, err : %d\n",
 				__FUNCTION__, bcmerror));
@@ -5720,7 +5737,7 @@ dhdsdio_verify_sig_file_size(dhd_bus_t *bus, char *path)
 
 	if (sig_exp_size != sig_act_size)
 	{
-		DHD_ERROR(("%s: SIG FILE Size Mismatch %d!=%d! \n", __FUNCTION__, sig_exp_size, sig_act_size));
+		DHD_ERROR(("%s: SIG FILE Size Mismatch ! \n", __FUNCTION__));
 		bcmerror = BCME_ERROR;
 		goto exit;
 	}
@@ -5743,13 +5760,13 @@ static int
 dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 {
 #ifdef DHD_LINUX_STD_FW_API
-		const struct firmware *fw = NULL;
+	const struct firmware *fw = NULL;
+	int offset = 0;
 #endif /* DHD_LINUX_STD_FW_API */
 	int bcmerror = BCME_OK;
 	void *filep = NULL;
 	uint8 *srcbuf = NULL;
 	int srcsize = 0;
-	int len;
 	uint32 dest_size = 0;   /* dongle RAM dest size */
 
 	if (path == NULL || path[0] == '\0') {
@@ -5758,28 +5775,18 @@ dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 		goto exit;
 	}
 
-#ifdef DHD_LINUX_STD_FW_API
-	bcmerror = dhd_os_get_img_fwreq(&fw, bus->fwsig_filename);
-	if (bcmerror < 0) {
-		goto exit;
-	}
-	srcsize  = fw->size;
-	filep = (void *)fw;
-#else
-	/* Open file, get size */
-	filep = dhd_os_open_image1(bus->dhd, path);
-	if (filep == NULL) {
-		DHD_ERROR(("%s: error opening file %s\n", __FUNCTION__, path));
+	/* Open file, get size and set File Pointer */
+	if (!(srcsize = open_signature_img(bus, path, &filep))) {
+		DHD_ERROR(("%s: open failed\n", __FUNCTION__));
 		bcmerror = BCME_NOTFOUND;
 		goto exit;
 	}
-	srcsize = dhd_os_get_image_size(filep);
+
 	if (srcsize <= 0 || srcsize > MEMBLOCK) {
 		DHD_ERROR(("%s: invalid fwsig size %u\n", __FUNCTION__, srcsize));
 		bcmerror = BCME_BUFTOOSHORT;
 		goto exit;
 	}
-#endif /* DHD_LINUX_STD_FW_API */
 
 	dest_size = ROUNDUP(srcsize, 8);
 
@@ -5791,7 +5798,9 @@ dhdsdio_download_sig_file(dhd_bus_t *bus, char *path, uint32 type)
 	}
 
 #ifdef DHD_LINUX_STD_FW_API
-	bcmerror = memcpy_s(srcbuf, srcsize, fw->data, srcsize);
+	fw = (struct firmware *)filep;
+	offset = fwpkg_get_unit_offset(&bus->fwpkg, FWPKG_TAG_SIG);
+	bcmerror = memcpy_s(srcbuf, srcsize, &(fw->data[offset]), srcsize);
 	if (bcmerror != BCME_OK) {
 		DHD_ERROR(("%s: memcpy_s failed, err : %d\n",
 				__FUNCTION__, bcmerror));
@@ -10247,20 +10256,7 @@ dhd_get_file_array(void *file, int offset, int size, uint8 *buf)
 #else
 	int rdlen, seek_len = 0;
 #endif /* DHD_LINUX_STD_FW_API */
-	int fw_size, ret = BCME_OK;
-
-#ifdef DHD_LINUX_STD_FW_API
-	fw_size = fw->size;
-#else
-	fw_size = dhd_os_get_image_size(file);
-#endif /* DHD_LINUX_STD_FW_API */
-
-	if (offset < 0 || fw_size < (offset + size)) {
-		DHD_ERROR(("%s: invalid fw size %u, offset %u, size %d\n",
-			__FUNCTION__, fw_size, offset, size));
-		ret = BCME_BUFTOOSHORT;
-		goto exit;
-	}
+	int ret = BCME_OK;
 
 	memset(buf, 0, size);
 #ifdef DHD_LINUX_STD_FW_API
@@ -10296,15 +10292,13 @@ exit:
 static int
 dhd_is_metadata_present(dhd_bus_t *bus, char *fwpath)
 {
-#ifdef DHD_LINUX_STD_FW_API
-        const struct firmware *fw = NULL;
-#endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	char metadata_str[METADATA_LEN] = {0x3e, 0x7a, 0xda, 0x7a};
 	int ret = BCME_OK;
 	char metahdr[METADATA_HDR_LEN];
 	int offset = 0;
+	fwpkg_info_t *fwpkg;
 
 	DHD_INFO(("%s: Enter \n", __FUNCTION__));
 
@@ -10313,28 +10307,65 @@ dhd_is_metadata_present(dhd_bus_t *bus, char *fwpath)
 
 
 #ifdef DHD_LINUX_STD_FW_API
-    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
-    if (ret < 0) {
-            goto exit;
-    }
-    size  = fw->size;
-    file = (void *)fw;
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+	fwpkg = &bus->fwpkg;
+
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
+	}
+
+	offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW);
+	offset += size - METADATA_HDR_LEN;
 #else
-	file = dhd_os_open_image1(bus->dhd, fwpath);
-	if (!file) {
-		ret = BCME_ERROR;
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
 		goto exit;
 	}
-	size = dhd_os_get_image_size(file);
-	if (!size) {
-		ret = BCME_ERROR;
+	fwpkg = &bus->fwpkg;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
 		goto exit;
 	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
+	}
+
+	offset = size - METADATA_HDR_LEN;
 #endif /* DHD_LINUX_STD_FW_API */
 
 	memset(metahdr, 0, METADATA_HDR_LEN);
-	offset = size - METADATA_HDR_LEN;
-	dhd_get_file_array(file, offset, METADATA_HDR_LEN, metahdr);
+	ret = dhd_get_file_array(file, offset, METADATA_HDR_LEN, metahdr);
 	if (ret) {
 		DHD_ERROR(("%s: get metadata failed with size %d !!!\n",
 			__FUNCTION__, METADATA_HDR_LEN));
@@ -10350,9 +10381,9 @@ dhd_is_metadata_present(dhd_bus_t *bus, char *fwpath)
 exit:
 	
 #ifdef DHD_LINUX_STD_FW_API
-    if (fw) {
-            dhd_os_close_img_fwreq(fw);
-    }
+	if (file) {
+		dhd_os_close_img_fwreq(file);
+	}
 #else
 	if (file) {
 		dhd_os_close_image1(bus->dhd, file);
@@ -10382,11 +10413,13 @@ dhd_get_metadata_ver(dhd_bus_t *bus, char *fwpath)
 {
 #ifdef DHD_LINUX_STD_FW_API
         const struct firmware *fw = NULL;
+	int offset = 0;
 #endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	int ret = BCME_OK;
 	char version[METADATA_VER_LEN];
+	fwpkg_info_t *fwpkg;
 
 	DHD_INFO(("%s: Enter \n", __FUNCTION__));
 
@@ -10394,34 +10427,68 @@ dhd_get_metadata_ver(dhd_bus_t *bus, char *fwpath)
 		return BCME_BADARG;
 
 #ifdef DHD_LINUX_STD_FW_API
-    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
-    if (ret < 0) {
-            goto exit;
-    }
-    size  = fw->size;
-    file = (void *)fw;
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+	fwpkg = &bus->fwpkg;
 
-    size = size - METADATA_LEN;
-    memset(version, 0, METADATA_VER_LEN);
-    ret = memcpy_s(version, METADATA_VER_LEN,
-		   &(fw->data[size - METADATA_VER_LEN]),
-		   METADATA_VER_LEN);
-    if (ret < 0) {
-            goto exit;
-    }
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
+	}
+
+	fw = (struct firmware *)file;
+	offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW);
+	offset += size - METADATA_LEN - METADATA_VER_LEN;
+	memset(version, 0, METADATA_VER_LEN);
+	ret = memcpy_s(version, METADATA_VER_LEN,
+		       &(fw->data[offset]),
+		       METADATA_VER_LEN);
+	if (ret < 0) {
+		goto exit;
+	}
 #else
-
-	file = dhd_os_open_image1(bus->dhd, fwpath);
-
-	if (!file) {
-		ret = BCME_ERROR;
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
 		goto exit;
 	}
-	size = dhd_os_get_image_size(file);
-	if (!size) {
-		ret = BCME_ERROR;
+	fwpkg = &bus->fwpkg;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
 		goto exit;
 	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
+	}
+
 
 	size = size - METADATA_LEN;
 
@@ -10451,9 +10518,9 @@ dhd_get_metadata_ver(dhd_bus_t *bus, char *fwpath)
 exit:
 
 #ifdef DHD_LINUX_STD_FW_API
-    if (fw) {
-            dhd_os_close_img_fwreq(fw);
-    }
+	if (fw) {
+		dhd_os_close_img_fwreq(fw);
+	}
 #else
 	if (file) {
 		dhd_os_close_image1(bus->dhd, file);
@@ -10468,45 +10535,83 @@ dhd_get_metadata_size(dhd_bus_t *bus, char *fwpath)
 {
 #ifdef DHD_LINUX_STD_FW_API
         const struct firmware *fw = NULL;
+	int offset = 0;
 #endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	int i = 0;
 	int ret = BCME_OK;
 	char buf[METADATA_JUMP_VALUE_LEN];
+	fwpkg_info_t *fwpkg;
 
 	DHD_INFO(("%s: Enter \n", __FUNCTION__));
 
 	if (!fwpath)
 		return BCME_BADARG;
 #ifdef DHD_LINUX_STD_FW_API
-    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
-    if (ret < 0) {
-            goto exit;
-    }
-    size  = fw->size;
-    file = (void *)fw;
-
-    size = size - METADATA_LEN - METADATA_VER_LEN;
-
-    memset(buf, 0, METADATA_JUMP_VALUE_LEN);
-    ret = memcpy_s(buf, METADATA_JUMP_VALUE_LEN,
-		   &(fw->data[size - METADATA_JUMP_VALUE_LEN]),
-		   METADATA_JUMP_VALUE_LEN);
-    if (ret < 0) {
-            goto exit;
-    }
-#else
-	file = dhd_os_open_image1(bus->dhd, fwpath);
-
-	if (!file) {
-		ret = BCME_ERROR;
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
 		goto exit;
 	}
-	size = dhd_os_get_image_size(file);
-	if (!size) {
-		ret = BCME_ERROR;
+	fwpkg = &bus->fwpkg;
+
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
 		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
+	}
+
+	fw = (const struct firmware *)file;
+	offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW);
+
+	offset += size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
+
+	memset(buf, 0, METADATA_JUMP_VALUE_LEN);
+	ret = memcpy_s(buf, METADATA_JUMP_VALUE_LEN,
+		       &(fw->data[offset]),
+		       METADATA_JUMP_VALUE_LEN);
+	if (ret < 0) {
+		goto exit;
+	}
+#else
+
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+	fwpkg = &bus->fwpkg;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
 	}
 
 	size = size - METADATA_LEN - METADATA_VER_LEN;
@@ -10532,9 +10637,9 @@ dhd_get_metadata_size(dhd_bus_t *bus, char *fwpath)
 exit:
 
 #ifdef DHD_LINUX_STD_FW_API
-    if (fw) {
-            dhd_os_close_img_fwreq(fw);
-    }
+	if (fw) {
+		dhd_os_close_img_fwreq(fw);
+	}
 #else
 
 	if (file) {
@@ -10550,11 +10655,13 @@ dhd_fetch_metadata_array(dhd_bus_t *bus, char *fwpath, uint8 *metadata_block)
 {
 #ifdef DHD_LINUX_STD_FW_API
         const struct firmware *fw = NULL;
+	int offset = 0;
 #endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
 	int ret = BCME_OK;
 	int i = 0;
+	fwpkg_info_t *fwpkg;
 
 	DHD_INFO(("%s: Enter \n", __FUNCTION__));
 
@@ -10562,33 +10669,72 @@ dhd_fetch_metadata_array(dhd_bus_t *bus, char *fwpath, uint8 *metadata_block)
 		return BCME_BADARG;
 
 #ifdef DHD_LINUX_STD_FW_API
-    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
-    if (ret < 0) {
-            goto exit;
-    }
-    size  = fw->size;
-    file = (void *)fw;
-    size = size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
-    /* Fetch Complete Metadata contents */
-    memset(metadata_block, 0, metadata.jump_value);
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+	fwpkg = &bus->fwpkg;
 
-    ret = memcpy_s((char*)metadata_block, metadata.jump_value,
-		   &(fw->data[size - metadata.jump_value]),
-		   metadata.jump_value);
-    if (ret < 0) {
-            goto exit;
-    }
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
+	}
+
+	fw = (const struct firmware *)file;
+	offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW);
+
+	offset += size - METADATA_LEN - METADATA_VER_LEN
+			- METADATA_JUMP_VALUE_LEN - metadata.jump_value;
+	/* Fetch Complete Metadata contents */
+	memset(metadata_block, 0, metadata.jump_value);
+
+	ret = memcpy_s((char*)metadata_block, metadata.jump_value,
+		       &(fw->data[offset]),
+		       metadata.jump_value);
+	if (ret < 0) {
+		goto exit;
+	}
 #else
-	file = dhd_os_open_image1(bus->dhd, fwpath);
-
-	if (!file) {
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
 		ret = BCME_ERROR;
 		goto exit;
 	}
-	size = dhd_os_get_image_size(file);
-	if (!size) {
+	fwpkg = &bus->fwpkg;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
 		ret = BCME_ERROR;
 		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
 	}
 
 	size = size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
@@ -11027,6 +11173,7 @@ dhd_update_tag_info(dhd_bus_t *bus, char *fwpath)
 {
 #ifdef DHD_LINUX_STD_FW_API
         const struct firmware *fw = NULL;
+	int offset = 0;
 #endif /* DHD_LINUX_STD_FW_API */
 	void *file = NULL;
 	int size = 0;
@@ -11034,6 +11181,7 @@ dhd_update_tag_info(dhd_bus_t *bus, char *fwpath)
 	uint8* buffer = NULL;
 	int i = 0, j = 0;
 	int start_index = 0;
+	fwpkg_info_t *fwpkg;
 
 	DHD_ERROR(("%s: Enter \n", __FUNCTION__));
 
@@ -11041,40 +11189,73 @@ dhd_update_tag_info(dhd_bus_t *bus, char *fwpath)
 		return BCME_BADARG;
 
 #ifdef DHD_LINUX_STD_FW_API
-    ret = dhd_os_get_img_fwreq(&fw, bus->fw_path);
-    if (ret < 0) {
-            goto exit;
-    }
-    size  = fw->size;
-    file = (void *)fw;
-
-    size = size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
-    buffer = (uint8 *)MALLOCZ(bus->dhd->osh, MAX_TAG_INFO_LEN);
-
-    if (!buffer) {
-	    ret = BCME_NOMEM;
-	    goto exit;
-    }
-
-    ret = memcpy_s((char *)buffer, MAX_TAG_INFO_LEN,
-		   &(fw->data[size - metadata.jump_value - MAX_TAG_INFO_LEN]),
-		   MAX_TAG_INFO_LEN);
-    if (ret < 0) {
-            goto exit;
-    }
-
-#else
-
-	file = dhd_os_open_image1(bus->dhd, fwpath);
-
-	if (!file) {
-		ret = BCME_ERROR;
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
 		goto exit;
 	}
-	size = dhd_os_get_image_size(file);
-	if (!size) {
-		ret = BCME_ERROR;
+	fwpkg = &bus->fwpkg;
+
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
 		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
+	}
+
+	fw = (struct firmware *)file;
+	size = size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
+	size = size - metadata.jump_value - MAX_TAG_INFO_LEN;
+	offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW) + size;
+
+	buffer = (uint8 *)MALLOCZ(bus->dhd->osh, MAX_TAG_INFO_LEN);
+	if (!buffer) {
+		ret = BCME_NOMEM;
+		goto exit;
+	}
+
+	ret = memcpy_s((char *)buffer, MAX_TAG_INFO_LEN,
+		       &(fw->data[offset]),
+		       MAX_TAG_INFO_LEN);
+	if (ret < 0) {
+		goto exit;
+	}
+#else
+	ret = fwpkg_init(&bus->fwpkg, fwpath);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+	fwpkg = &bus->fwpkg;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	ret = fwpkg_open_firmware_img(fwpkg, fwpath, &file);
+	if (ret == BCME_ERROR) {
+		goto exit;
+	}
+
+	if (ret == BCME_UNSUPPORTED) {
+		size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, size));
+		ret = BCME_OK;
+	} else {
+		size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, fwpath, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, size));
 	}
 
 	size = size - METADATA_LEN - METADATA_VER_LEN - METADATA_JUMP_VALUE_LEN;
@@ -11152,52 +11333,99 @@ exit:
 static int
 dhdsdio_download_code_file(struct dhd_bus *bus, char *pfw_path)
 {
-	int bcmerror = BCME_ERROR;
+	int bcmerror = -1;
 	int offset = 0;
-	int len = 0;
-	bool store_reset;
+	int len;
+	uint8 *memblock = NULL, *memptr;
+	uint memblock_size = MEMBLOCK;
+	fwpkg_info_t *fwpkg;
 	uint32 file_size = 0;
+#if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
+	unsigned long initial_jiffies = 0;
+	uint firmware_sz = 0;
+#endif
 	int offset_end = bus->ramsize;
 	const struct firmware *fw = NULL;
 	int buf_offset = 0, residual_len = 0;
 
 	DHD_INFO(("%s: download firmware %s\n", __FUNCTION__, pfw_path));
 
-	/* check if CR4/CA7 */
-	store_reset = (si_setcore(bus->sih, ARMCR4_CORE_ID, 0) ||
-			si_setcore(bus->sih, ARMCA7_CORE_ID, 0));
-
-	bcmerror = dhd_os_get_img_fwreq(&fw, bus->fw_path);
-	if (bcmerror < 0) {
-		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
-			bcmerror));
+	bcmerror = fwpkg_init(&bus->fwpkg, pfw_path);
+	if (bcmerror == BCME_ERROR) {
 		goto err;
 	}
-	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
-	residual_len = fw->size;
-	file_size = fw->size;
-	while (residual_len) {
-		len = MIN(residual_len, MEMBLOCK);
+	fwpkg = &bus->fwpkg;
 
-		/* if address is 0, store the reset instruction to be written in 0 */
-		if (store_reset) {
-			ASSERT(offset == 0);
-			bus->resetinstr = *(((uint32*)fw->data + buf_offset));
-			/* Add start of RAM address to the address given by user */
-			offset += bus->dongle_ram_base;
-			offset_end += offset;
-			store_reset = FALSE;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = fwpkg_open_firmware_img(fwpkg, pfw_path, (void **)&fw);
+	if (bcmerror == BCME_ERROR) {
+		goto err;
+	}
+
+	if (bcmerror == BCME_UNSUPPORTED) {
+		file_size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, file_size));
+		bcmerror = BCME_OK;
+	} else {
+		file_size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, pfw_path, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, file_size));
+	}
+
+	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
+	residual_len = file_size;
+	buf_offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW);
+
+	/* Update the dongle image download block size depending on the F1 block size */
+#ifndef NDIS
+	if (sd_f1_blocksize == 512)
+		memblock_size = MAX_MEMBLOCK;
+#endif /* !NDIS */
+
+	memptr = memblock = MALLOC(bus->dhd->osh, memblock_size + DHD_SDALIGN);
+	if (memblock == NULL) {
+		DHD_ERROR(("%s: Failed to allocate memory %d bytes\n", __FUNCTION__,
+			memblock_size));
+		goto err;
+	}
+	if ((uint32)(uintptr)memblock % DHD_SDALIGN)
+		memptr += (DHD_SDALIGN - ((uint32)(uintptr)memblock % DHD_SDALIGN));
+
+#if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
+	initial_jiffies = jiffies;
+#endif
+
+	/* Download image */
+	while (residual_len) {
+		len = MIN(residual_len, memblock_size);
+		bcopy((uint8 *)fw->data + buf_offset, (uint8 *)memptr, len);
+		/* check if CR4 */
+		if (si_setcore(bus->sih, ARMCR4_CORE_ID, 0)) {
+			/* if address is 0, store the reset instruction to be written in 0 */
+
+			if (offset == 0) {
+				bus->resetinstr = *(((uint32*)memptr));
+				/* Add start of RAM address to the address given by user */
+				offset += bus->dongle_ram_base;
+				offset_end += offset;
+			}
 		}
 
-		bcmerror = dhdsdio_membytes(bus, TRUE, offset,
-			(uint8 *)fw->data + buf_offset, len);
+		bcmerror = dhdsdio_membytes(bus, TRUE, offset, (uint8 *)memptr, len);
 		if (bcmerror) {
 			DHD_ERROR(("%s: error %d on writing %d membytes at 0x%08x\n",
-				__FUNCTION__, bcmerror, MEMBLOCK, offset));
+				__FUNCTION__, bcmerror, memblock_size, offset));
 			goto err;
 		}
-		offset += MEMBLOCK;
 
+		offset += memblock_size;
+#if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
+		firmware_sz += len;
+#endif
 		if (offset >= offset_end) {
 			DHD_ERROR(("%s: invalid address access to %x (offset end: %x)\n",
 				__FUNCTION__, offset, offset_end));
@@ -11214,7 +11442,15 @@ dhdsdio_download_code_file(struct dhd_bus *bus, char *pfw_path)
 	}
 #endif /* FW_SIGNATURE */
 
+#if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
+	DHD_INFO(("Firmware download time for %u bytes: %u ms\n",
+			firmware_sz, jiffies_to_msecs(jiffies - initial_jiffies)));
+#endif
+
 err:
+	if (memblock)
+		MFREE(bus->dhd->osh, memblock, memblock_size + DHD_SDALIGN);
+
 	if (fw) {
 		dhd_os_close_img_fwreq(fw);
 	}
@@ -11237,6 +11473,7 @@ dhdsdio_download_code_file(struct dhd_bus *bus, char *pfw_path)
 	uint firmware_sz = 0;
 #endif
 	uint64 startup_addr = bus->dongle_ram_base;
+	fwpkg_info_t *fwpkg;
 
 	DHD_INFO(("%s: download firmware %s\n", __FUNCTION__, pfw_path));
 
@@ -11250,13 +11487,30 @@ dhdsdio_download_code_file(struct dhd_bus *bus, char *pfw_path)
 	/* XXX: Should succeed in opening image if it is actually given through registry
 	 * entry or in module param.
 	 */
-	image = dhd_os_open_image1(bus->dhd, pfw_path);
-	if (image == NULL) {
-		DHD_ERROR(("%s: Failed to open fw file !\n", __FUNCTION__));
+	bcmerror = fwpkg_init(&bus->fwpkg, pfw_path);
+	if (bcmerror == BCME_ERROR) {
+		goto err;
+	}
+	fwpkg = &bus->fwpkg;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = fwpkg_open_firmware_img(fwpkg, pfw_path, &image);
+	if (bcmerror == BCME_ERROR) {
 		goto err;
 	}
 
-	file_size = dhd_os_get_image_size(image);
+	if (bcmerror == BCME_UNSUPPORTED) {
+		file_size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, file_size));
+		bcmerror = BCME_OK;
+	} else {
+		file_size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, pfw_path, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, file_size));
+	}
 	if (!file_size) {
 		DHD_ERROR(("%s: get file size fails ! \n", __FUNCTION__));
 		goto err;
@@ -11375,6 +11629,8 @@ dhd_update_reset_instr(dhd_bus_t *bus, char *pfw_path)
 	uint memblock_size = MEMBLOCK;
 	uint64 startup_addr = bus->dongle_ram_base;
 	int offset_end = bus->ramsize;
+	fwpkg_info_t *fwpkg;
+	uint32 file_size = 0;
 	const struct firmware *fw = NULL;
 	int buf_offset = 0, residual_len = 0;
 
@@ -11396,16 +11652,34 @@ dhd_update_reset_instr(dhd_bus_t *bus, char *pfw_path)
 				__FUNCTION__, EXCL_MEM_LOCATION));
 	}
 
-	/* XXX: Should succeed in opening image if it is actually given through registry
-	 * entry or in module param.
-	 */
-	bcmerror = dhd_os_get_img_fwreq(&fw, pfw_path);
-	if (bcmerror < 0) {
-		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
-			bcmerror));
+	bcmerror = fwpkg_init(&bus->fwpkg, pfw_path);
+	if (bcmerror == BCME_ERROR) {
 		goto err;
 	}
+	fwpkg = &bus->fwpkg;
+
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = fwpkg_open_firmware_img(fwpkg, pfw_path, (void **)&fw);
+	if (bcmerror == BCME_ERROR) {
+		goto err;
+	}
+
+	if (bcmerror == BCME_UNSUPPORTED) {
+		file_size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, file_size));
+		bcmerror = BCME_OK;
+	} else {
+		file_size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, pfw_path, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, file_size));
+	}
+
 	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
+	buf_offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW);
 
 	/* Update the dongle image download block size depending on the F1 block size */
 #ifndef NDIS
@@ -11423,7 +11697,7 @@ dhd_update_reset_instr(dhd_bus_t *bus, char *pfw_path)
 		memptr += (DHD_SDALIGN - ((uint32)(uintptr)memblock % DHD_SDALIGN));
 
 	offset += startup_addr;
-	residual_len = fw->size;
+	residual_len = file_size;
 	while (residual_len) {
 		len = MIN(residual_len, MEMBLOCK);
 		bcopy((uint8 *)fw->data + buf_offset, (uint8 *)memptr, len);
@@ -11554,11 +11828,13 @@ dhdsdio_sectionwise_fw_download(struct dhd_bus *bus, char *pfw_path)
 	int idx = 0;
 	int offset = 0;
 	uint32 rem_size = 0;
+	uint32 file_size = 0;
 #if defined (DHD_DEBUG_DOWNLOADTIME) || defined (BCMQT_HW)
 	unsigned long initial_jiffies = 0;
 	uint firmware_sz = 0;
 #endif
 	//int offset_end = bus->ramsize;
+	fwpkg_info_t *fwpkg;
 	const struct firmware *fw = NULL;
 	int buf_offset = 0, residual_len = 0;
 
@@ -11567,17 +11843,35 @@ dhdsdio_sectionwise_fw_download(struct dhd_bus *bus, char *pfw_path)
 
 	DHD_ERROR(("%s: download firmware %s\n", __FUNCTION__, pfw_path));
 
-	/* XXX: Should succeed in opening image if it is actually given through registry
-	 * entry or in module param.
-	 */
-	bcmerror = dhd_os_get_img_fwreq(&fw, pfw_path);
-	if (bcmerror < 0) {
-		DHD_ERROR(("dhd_os_get_img(Request Firmware API) error : %d\n",
-			bcmerror));
+	bcmerror = fwpkg_init(&bus->fwpkg, pfw_path);
+	if (bcmerror == BCME_ERROR) {
 		goto err;
 	}
+	fwpkg = &bus->fwpkg;
+
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = fwpkg_open_firmware_img(fwpkg, pfw_path, (void **)&fw);
+	if (bcmerror == BCME_ERROR) {
+		goto err;
+	}
+
+	if (bcmerror == BCME_UNSUPPORTED) {
+		file_size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, file_size));
+		bcmerror = BCME_OK;
+	} else {
+		file_size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, pfw_path, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, file_size));
+	}
+
 	DHD_ERROR(("dhd_os_get_img(Request Firmware API) success\n"));
-	residual_len = fw->size;
+	residual_len = file_size;
+	buf_offset = fwpkg_get_unit_offset(fwpkg, FWPKG_TAG_FW);
 
 	for (idx = 0; idx < metadata.fw_dl_loc.fw_sec_num; idx++) {
 		fw_all_sec_size += metadata.fw_dl_loc.dl_size[idx];
@@ -11693,19 +11987,35 @@ dhdsdio_sectionwise_fw_download(struct dhd_bus *bus, char *pfw_path)
 #endif
 	int fw_all_sec_size = 0;
 	int total_fw_size = 0;
+	fwpkg_info_t *fwpkg;
 
 	DHD_ERROR(("%s: download firmware %s\n", __FUNCTION__, pfw_path));
 
 	/* Open FW image provided in the insmod command */
-	image = dhd_os_open_image1(bus->dhd, pfw_path);
-
-	if (image == NULL) {
-		DHD_ERROR(("%s: Failed to open fw file !\n", __FUNCTION__));
+	bcmerror = fwpkg_init(&bus->fwpkg, pfw_path);
+	if (bcmerror == BCME_ERROR) {
+		goto err;
+	}
+	fwpkg = &bus->fwpkg;
+	/* Should succeed in opening image if it is actually given through registry
+	 * entry or in module param.
+	 */
+	bcmerror = fwpkg_open_firmware_img(fwpkg, pfw_path, &image);
+	if (bcmerror == BCME_ERROR) {
 		goto err;
 	}
 
-	/* Fetch FW image size */
-	file_size = dhd_os_get_image_size(image);
+	if (bcmerror == BCME_UNSUPPORTED) {
+		file_size = fwpkg->file_size;
+		DHD_ERROR(("%s Using SINGLE image (size %d)\n",
+			__FUNCTION__, file_size));
+		bcmerror = BCME_OK;
+	} else {
+		file_size = fwpkg_get_firmware_img_size(fwpkg);
+		strlcpy(bus->fwsig_filename, pfw_path, sizeof(bus->fwsig_filename));
+		DHD_ERROR(("%s Using COMBINED image (size %d)\n",
+			__FUNCTION__, file_size));
+	}
 
 	if (!file_size) {
 		DHD_ERROR(("%s: get file size fails ! \n", __FUNCTION__));
@@ -12317,6 +12627,11 @@ _dhdsdio_download_firmware(struct dhd_bus *bus)
 #endif
 	}
 
+#ifdef FW_SIGNATURE
+	/* Clear the fwpkag content for fresh load */
+	fwpkg_deinit(&bus->fwpkg);
+#endif /* FW_SIGNATURE */
+
 #ifdef DHD_METADATA_DOWNLOAD
 
 	/* Initialize Metadata parameters to 0 */
@@ -12326,6 +12641,7 @@ _dhdsdio_download_firmware(struct dhd_bus *bus)
 	if (dhd_is_metadata_present(bus, bus->fw_path) == BCME_OK) {
 		/* If appended, start fetching Metadata values. */
 		metadata.enabled = TRUE;
+
 		/* Fetch Metadata version */
 		if (dhd_get_metadata_ver(bus, bus->fw_path) == BCME_OK) {
 			/* Fetch the appended metadata size */
@@ -12383,7 +12699,6 @@ _dhdsdio_download_firmware(struct dhd_bus *bus)
 #if defined(FW_SIGNATURE)
 		bus->set_fw_addr_len = true;
 #endif /* FW_SIGNATURE */
-
 
 #ifdef DHD_METADATA_DOWNLOAD
 	if ((metadata.enabled == TRUE) && (metadata.fw_dl_loc.enabled == TRUE)) {
