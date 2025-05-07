@@ -13848,13 +13848,14 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 		case BCM4381_D11AX_ID:
 		case BCM4382_CHIP_ID:
 		case BCM4382_D11AX_ID:
+#if 0
 		case BCM4388_CHIP_ID:
 		case BCM4388_D11AX_ID:
 		case BCM4389_CHIP_ID:
 		case BCM4389_D11AX_ID:
 		case BCM4385_D11AX_ID:
 		case BCM4385_CHIP_ID:
-
+#endif
 			return 0;
 		default:
 			DHD_ERROR(("%s: Unsupported vendor %x device %x\n",
