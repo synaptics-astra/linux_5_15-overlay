@@ -16377,7 +16377,6 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 	}
 
 	switch (device) {
-#if 0
 	case BCM4345_CHIP_ID:
 	case BCM43454_CHIP_ID:
 	case BCM43455_CHIP_ID:
@@ -16509,7 +16508,6 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 	case BCM4390_D11BE_ID:
 	case BCM4399_CHIP_GRPID:
 	case BCM4399_D11BE_ID:
-#endif
 	case BCM4384_CHIP_ID:
 	case BCM4384_D11BE_ID:
 		return 0;
