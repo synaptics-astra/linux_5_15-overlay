@@ -123,7 +123,7 @@
 
 #define MEMBLOCK	2048		/* Block size used for downloading of dongle image */
 #ifdef LINUX
-#define MAX_WKLK_IDLE_CHECK	3 /* times dhd_wake_lock checked before deciding not to suspend */
+#define MAX_WKLK_IDLE_CHECK	2000 /* times dhd_wake_lock checked before deciding not to suspend */
 #endif /* LINUX */
 
 #define	DHD_MAX_ITEMS_HPP_TXCPL_RING	512
@@ -3607,7 +3607,6 @@ dhd_bus_download_firmware(struct dhd_bus *bus, osl_t *osh, char *pfw_path,
 
 	bus->fw_path = pfw_path;
 	bus->nv_path = pnv_path;
-	//strlcpy(bus->fwsig_filename, psig_path, sizeof(bus->fwsig_filename));
 
 #if defined(SUPPORT_MULTIPLE_REVISION)
 	if (concate_revision(bus, bus->fw_path, bus->nv_path) != 0) {

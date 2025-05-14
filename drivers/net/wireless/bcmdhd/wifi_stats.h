@@ -87,8 +87,25 @@ typedef enum {
 	WIFI_INTERFACE_P2P_CLIENT = 3,
 	WIFI_INTERFACE_P2P_GO = 4,
 	WIFI_INTERFACE_NAN = 5,
-	WIFI_INTERFACE_MESH = 6
+	WIFI_INTERFACE_MESH = 6,
+	WIFI_INTERFACE_TDLS = 7
 } wifi_interface_mode;
+
+typedef enum {
+	/* Filter channels that are unsafe due to cellular coexistence */
+	WIFI_USABLE_CHANNEL_FILTER_CELLULAR_COEXISTENCE  = 1 << 0,
+	/* Filter channels due to concurrency state */
+	WIFI_USABLE_CHANNEL_FILTER_CONCURRENCY  = 1 << 1,
+	/* Filter the channels out for non nan and non instant mode usable */
+	/* This Filter queries Wifi channels and bands that are supported for
+	 * NAN3.1 Instant communication mode. This filter should only be applied to NAN interface.
+	 * If 5G is supported default discovery channel 149/44 is considered,
+	 * If 5G is not supported then channel 6 has to be considered.
+	 * Based on regulatory domain if channel 149 and 44 are restricted, channel 6 should
+	 * be considered for instant communication channel
+	 */
+	WIFI_USABLE_CHANNEL_FILTER_NAN_INSTANT_MODE = 1 << 2
+} wifi_usable_channel_filter;
 
 #define WIFI_CAPABILITY_QOS          0x00000001     /* set for QOS association */
 #define WIFI_CAPABILITY_PROTECTED    0x00000002     /* set for protected association (802.11

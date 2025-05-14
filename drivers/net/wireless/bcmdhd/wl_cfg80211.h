@@ -1776,6 +1776,25 @@ typedef struct wl_event_idx {
 	u32 min_connect_idx;
 } wl_event_idx_t;
 
+#ifdef WL_USABLE_CHAN
+#define USABLE_CHAN_MAX_SIZE 400
+typedef struct usable_channel {
+	wifi_channel freq;
+	wifi_channel_width_t width;
+	u32 iface_mode_mask;
+	chanspec_t chspec;	/* used only for inter processing */
+} usable_channel_t;
+
+typedef struct usable_channel_info {
+	u32 band_mask;
+	u32 iface_mode_mask;
+	u32 filter_mask;
+	u32 max_size;
+	u32 size;
+	usable_channel_t *channels;
+} usable_channel_info_t;
+#endif /* WL_USABLE_CHAN */
+
 typedef struct {
 	u32 band;
 	u32 bw_cap;
@@ -3306,4 +3325,8 @@ extern s32 wl_cfgvendor_notify_twt_event(struct bcm_cfg80211 *cfg,
 #endif /* !WL_TWT && WL_TWT_HAL_IF */
 extern int wl_get_all_sideband_chanspecs(uint center_channel, chanspec_band_t band,
 	chanspec_bw_t bw, chanspec_t *chspecs, int *cnt);
+
+#ifdef WL_USABLE_CHAN
+int wl_get_usable_channels(struct bcm_cfg80211 *cfg, usable_channel_info_t *u_info);
+#endif /* WL_USABLE_CHAN */
 #endif /* _wl_cfg80211_h_ */

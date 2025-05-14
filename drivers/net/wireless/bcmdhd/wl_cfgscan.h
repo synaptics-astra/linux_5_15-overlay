@@ -51,6 +51,7 @@
 #include <net/cfg80211.h>
 #include <linux/rfkill.h>
 #include <osl.h>
+#include <brcm_nl80211.h>
 
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(3, 6, 0))
 #define GET_SCAN_WDEV(scan_request) \
@@ -214,6 +215,11 @@ typedef struct ap_oper_data {
 extern bool wl_cfgscan_is_dfs_set(wifi_band band);
 extern s32 wl_cfgscan_get_band_freq_list(struct bcm_cfg80211 *cfg,
 		struct wireless_dev *wdev, int band, uint32 *list, uint32 *num_channels);
+#ifdef WL_SUPPORT_AUTO_CHANNEL
+extern int wl_handle_acs_concurrency_cases(struct bcm_cfg80211 *cfg,
+		drv_acs_params_t *parameter, int qty, uint32 *pList);
+#endif /* WL_SUPPORT_AUTO_CHANNEL */
+extern void wl_get_ap_chanspecs(struct bcm_cfg80211 *cfg, wl_ap_oper_data_t *ap_data);
 #endif /* DHD_GET_VALID_CHANNELS */
 extern int wl_android_get_sta_channel(struct bcm_cfg80211 *cfg);
 #ifdef WL_SCHED_SCAN

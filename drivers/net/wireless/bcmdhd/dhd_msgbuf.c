@@ -5064,6 +5064,8 @@ BCMFASTPATH(dhd_prot_rxbuf_post)(dhd_pub_t *dhd, uint16 count, bool use_rsv_pkti
 				}
 #endif /* RX_PKT_POOL */
 			}
+			if (p == NULL)
+				break;
 		}
 
 #ifdef BCM_ROUTER_DHD

@@ -48,6 +48,10 @@ else
  KBUILD_OPTIONS += BCMDHD_ROOT=$(shell cd $(KERNEL_SRC); readlink -e $(M))
 endif
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
+ DHDCFLAGS += -DDHD_ANDROID_IMG_BUILD
+endif
+
 #####################
 # SDIO/PCIe Basic feature
 #####################
@@ -161,8 +165,10 @@ endif
 # Hikey sched is not so optimized and hence need a higher timeout
 DHDCFLAGS += -DWAIT_FOR_DISCONNECT_MAX=20
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 #static if
-# DHDCFLAGS += -DWL_STATIC_IF
+DHDCFLAGS += -DWL_STATIC_IF
+endif
 
 # Wapi
 # DHDCFLAGS += -DBCMWAPI_WPI -DBCMWAPI_WAI
@@ -462,14 +468,20 @@ DHDCFLAGS += -DDHD_USE_EARLYSUSPEND
 DHDCFLAGS += -DESCAN_RESULT_PATCH
 DHDCFLAGS += -DDUAL_ESCAN_RESULT_BUFFER
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 # NAN
-# DHDCFLAGS += -DWL_NAN -DWL_NAN_DISC_CACHE -DWL_NANP2P
+DHDCFLAGS += -DWL_NAN -DWL_NAN_DISC_CACHE -DWL_NANP2P
+endif
 
+ifeq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 # CSI support
 DHDCFLAGS += -DCSI_SUPPORT
+endif
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 # SAR Tx power scenario
-# DHDCFLAGS += -DWL_SAR_TX_POWER
+DHDCFLAGS += -DWL_SAR_TX_POWER
+endif
 
 # OWE
 DHDCFLAGS += -DWL_OWE
@@ -592,7 +604,10 @@ ifneq ($(CONFIG_BCMDHD_SDIO),)
   DHDCFLAGS += -DLIMIT_BORROW
   DHDCFLAGS += -DBULK_DEQUEUE
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
   DHDCFLAGS += -DDHD_WOWL_IN_SUSPEND_SDIO
+endif
+
 # Secure Boot
   DHDCFLAGS += -DFW_SIGNATURE
   DHDCFLAGS += -DBL_HEAP_START_GAP_SIZE=0x1000 -DBL_HEAP_SIZE=0x10000
@@ -725,17 +740,18 @@ ifeq ($(DRIVER_TYPE),m)
   DHDCFLAGS += -DBCMDHD_MODULAR
 endif
 
-ifneq ($(CONFIG_ARCH_HISI),)
-	DHDCFLAGS += -DBOARD_HIKEY
-endif
-
-
+ifeq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 DHDCFLAGS += -DDHD_WET
+endif
 
 EXTRA_CFLAGS += $(DHDCFLAGS) -DDHD_DEBUG
 EXTRA_CFLAGS += -DDHD_COMPILED=\"$(BCMDHD_ROOT)\"
 EXTRA_CFLAGS += -I $(BCMDHD_ROOT)/include -I $(BCMDHD_ROOT)/
 KBUILD_CFLAGS += -I$(LINUXDIR)/include -I$(CURDIR) -Wno-date-time -Wno-vla -Wno-error
+
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
+KBUILD_CFLAGS += -Wno-macro-redefined -Wno-typedef-redefinition
+endif
 
 DHDOFILES := dhd_pno.o dhd_common.o dhd_ip.o dhd_custom_gpio.o \
     dhd_linux.o dhd_linux_sched.o dhd_cfg80211.o dhd_linux_wq.o aiutils.o \
@@ -745,7 +761,7 @@ DHDOFILES := dhd_pno.o dhd_common.o dhd_ip.o dhd_custom_gpio.o \
     dhd_pno.o dhd_rtt.o dhd_linux_pktdump.o wl_cfg_btcoex.o hnd_pktq.o \
     hnd_pktpool.o wl_cfgvendor.o bcmxtlv.o bcm_app_utils.o dhd_debug.o \
     dhd_debug_linux.o wl_cfgnan.o dhd_mschdbg.o bcmbloom.o dhd_dbg_ring.o bcmstdlib_s.o frag.o \
-    dhd_linux_exportfs.o dhd_linux_tx.o hndjtag.o dhd_csi.o
+    dhd_linux_exportfs.o dhd_linux_tx.o hndjtag.o
 
 # This file will be here only for internal builds and sets flags which may
 # affect subsequent behavior. See extended comment within it for details.
@@ -754,6 +770,10 @@ _dhd_lx_mk_dir := $(dir $(lastword $(MAKEFILE_LIST)))
 
 EXTRA_CFLAGS += $(BCMINTERNAL_DFLAGS)
 DHDOFILES += $(BCMINTERNAL_DHDOFILES)
+
+ifneq ($(filter -DCSI_SUPPORT, $(DHDCFLAGS)),)
+  DHDOFILES += dhd_csi.o
+endif
 
 ifneq ($(filter -DDHD_WET, $(DHDCFLAGS)),)
   DHDOFILES += dhd_wet.o

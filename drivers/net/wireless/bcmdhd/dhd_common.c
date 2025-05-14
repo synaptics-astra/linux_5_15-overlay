@@ -180,17 +180,21 @@ int dhd_log_level = DHD_ERROR_VAL | DHD_EVENT_VAL
 #else
 /* For CUSTOMER_HW4/Hikey do not enable DHD_ERROR_MEM_VAL by default */
 int dhd_msg_level = DHD_ERROR_VAL
-#if 0
+#ifdef DHD_ANDROID_IMG_BUILD
 	| DHD_FWLOG_VAL | DHD_EVENT_VAL
 #endif
 	/* For CUSTOMER_HW4 do not enable DHD_IOVAR_MEM_VAL by default */
-#if 0 //!defined(BOARD_HIKEY)
+#if defined(BOARD_HIKEY)
 	| DHD_IOVAR_MEM_VAL
 #endif
 #ifndef OEM_ANDROID
 	| DHD_MSGTRACE_VAL
 #endif /* OEM_ANDROID */
-;
+#ifdef DHD_ANDROID_IMG_BUILD
+	| DHD_PKT_MON_VAL;
+#else
+	;
+#endif
 
 int dhd_log_level = DHD_ERROR_VAL | DHD_FWLOG_VAL | DHD_EVENT_VAL
 	/* For CUSTOMER_HW4 do not enable DHD_IOVAR_MEM_VAL by default */

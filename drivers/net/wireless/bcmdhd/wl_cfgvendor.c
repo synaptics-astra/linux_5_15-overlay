@@ -9082,6 +9082,7 @@ wl_cfgvendor_apf_get_capabilities(struct wiphy *wiphy,
 		goto fail;
 	}
 
+	ver = 4;
 	ret = nla_put_u32(skb, APF_ATTRIBUTE_VERSION, ver);
 	if (ret < 0) {
 		WL_ERR(("Failed to put APF_ATTRIBUTE_VERSION, ret:%d\n", ret));
@@ -9853,7 +9854,7 @@ static int
 wl_cfgvendor_cellavoid_set_cell_channels(struct wiphy *wiphy,
 	struct wireless_dev *wdev, const void  *data, int len)
 {
-	return WIFI_ERROR_NOT_SUPPORTED;
+	return 0;
 }
 #endif /* WL_CELLULAR_CHAN_AVOID */
 
@@ -10833,7 +10834,112 @@ static int
 wl_cfgvendor_get_usable_channels(struct wiphy *wiphy,
 	struct wireless_dev *wdev, const void  *data, int len)
 {
-	return WIFI_ERROR_NOT_SUPPORTED;
+	struct bcm_cfg80211 *cfg = wiphy_priv(wiphy);
+	usable_channel_info_t u_info;
+	usable_channel_t u_chan;
+	struct sk_buff *skb;
+	int ret = BCME_OK;
+	s32 type, rem_attr;
+	const struct nlattr *iter;
+	int i = 0;
+	uint32 uchan_item_size = 0, uchan_data_len = 0;
+	int off = 0;
+	char *uchan_data = NULL;
+
+	nla_for_each_attr(iter, data, len, rem_attr) {
+		type = nla_type(iter);
+		switch (type) {
+			case USABLECHAN_ATTRIBUTE_BAND:
+				u_info.band_mask = nla_get_u32(iter);
+				break;
+			case USABLECHAN_ATTRIBUTE_IFACE:
+				u_info.iface_mode_mask = nla_get_u32(iter);
+				break;
+			case USABLECHAN_ATTRIBUTE_FILTER:
+				u_info.filter_mask = nla_get_u32(iter);
+				break;
+			case USABLECHAN_ATTRIBUTE_MAX_SIZE:
+				u_info.max_size = nla_get_u32(iter);
+				break;
+			default:
+				WL_ERR(("Invalid usable_chan attribute type %d\n", type));
+				break;
+		}
+	}
+	WL_INFORM_MEM(("usable channel param band:%u iface:%u filter:%u max_size:%u\n",
+		u_info.band_mask, u_info.iface_mode_mask, u_info.filter_mask, u_info.max_size));
+
+	if (u_info.max_size == 0 || u_info.band_mask == 0 || u_info.iface_mode_mask == 0) {
+		WL_ERR(("Invalid param band:%u iface:%u filter:%u max_size:%u\n",
+			u_info.band_mask, u_info.iface_mode_mask,
+			u_info.filter_mask, u_info.max_size));
+		return -EINVAL;
+	}
+
+	if (u_info.max_size > USABLE_CHAN_MAX_SIZE) {
+		WL_ERR(("Too big max_size band:%u iface:%u filter:%u max_size:%u limit:%u\n",
+			u_info.band_mask, u_info.iface_mode_mask,
+			u_info.filter_mask, u_info.max_size, USABLE_CHAN_MAX_SIZE));
+		return -EINVAL;
+	}
+
+	u_info.channels = MALLOCZ(cfg->osh, sizeof(*u_info.channels) * u_info.max_size);
+	if (!u_info.channels) {
+		WL_ERR(("failed to allocate channels buffer\n"));
+		return -ENOMEM;
+	}
+
+	ret = wl_get_usable_channels(cfg, &u_info);
+	if (ret) {
+		WL_ERR(("can not get channel list from FW err:%d\n", ret));
+		goto exit;
+	}
+
+	uchan_item_size = sizeof(u_chan.freq) + sizeof(u_chan.width) +
+		sizeof(u_chan.iface_mode_mask);
+	uchan_data_len = uchan_item_size * u_info.size;
+	/* Only freq, width and iface_mode_mask in usable_channel_t send to HAL */
+	uchan_data = MALLOC(cfg->osh, uchan_data_len);
+	if (!uchan_data) {
+		WL_ERR(("failed to allocate sending buffer\n"));
+		ret = -ENOMEM;
+		goto exit;
+	}
+
+	for (i = 0; i < u_info.size; i++) {
+		memcpy_s(uchan_data + off, uchan_data_len - off,
+			&u_info.channels[i], uchan_item_size);
+		off += uchan_item_size;
+	}
+
+	/* Alloc the SKB for vendor_event */
+	skb = cfg80211_vendor_cmd_alloc_reply_skb(wiphy,
+		nla_total_size(uchan_data_len) +
+		nla_total_size(sizeof(u_info.size)));
+	if (!skb) {
+		WL_ERR(("skb allocation is failed\n"));
+		ret = -ENOMEM;
+		goto exit;
+	}
+
+	(void)nla_put_u32(skb, USABLECHAN_ATTRIBUTE_SIZE, u_info.size);
+	(void)nla_put(skb, USABLECHAN_ATTRIBUTE_CHANNELS, uchan_data_len, uchan_data);
+
+	ret = cfg80211_vendor_cmd_reply(skb);
+
+	if (ret) {
+		WL_ERR(("Vendor Command reply failed ret:%d \n", ret));
+	}
+exit:
+	if (uchan_data) {
+		MFREE(cfg->osh, uchan_data, uchan_data_len);
+	}
+
+	if (u_info.channels) {
+		MFREE(cfg->osh, u_info.channels, sizeof(*u_info.channels) * u_info.max_size);
+	}
+
+	return ret;
 }
 #endif /* WL_USABLE_CHAN */
 
@@ -10873,7 +10979,7 @@ static int
 wl_cfgvendor_latency_mode_config(struct wiphy *wiphy,
 	struct wireless_dev *wdev, const void *data, int len)
 {
-        return WIFI_ERROR_NOT_SUPPORTED;
+	return -EOPNOTSUPP;
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 3, 0))

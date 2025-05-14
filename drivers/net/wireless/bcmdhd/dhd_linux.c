@@ -3599,6 +3599,32 @@ done:
 }
 
 static void
+dhd_ndev_upd_features_handler(void *handle, void *event_info, u8 event)
+{
+	struct net_device *net = event_info;
+
+	if (event != DHD_WQ_WORK_NDEV_UPD_FEATURES) {
+		DHD_ERROR(("%s: unexpected event \n", __FUNCTION__));
+		return;
+	}
+	if (!net) {
+		DHD_ERROR(("%s: event data is null \n", __FUNCTION__));
+		return;
+	}
+	rtnl_lock();
+	netdev_update_features(net);
+	rtnl_unlock();
+}
+
+static void
+dhd_ndev_upd_features(dhd_info_t *dhd, struct net_device *net)
+{
+	dhd_deferred_schedule_work(dhd->dhd_deferred_wq, (void *)net,
+		DHD_WQ_WORK_NDEV_UPD_FEATURES, dhd_ndev_upd_features_handler,
+		DHD_WQ_WORK_PRIORITY_HIGH);
+}
+
+static void
 dhd_set_mcast_list_handler(void *handle, void *event_info, u8 event)
 {
 	dhd_info_t *dhd = handle;
@@ -8407,7 +8433,7 @@ dhd_open(struct net_device *net)
 #endif /* DHD_LB_TXP */
 		dhd->dhd_lb_candidacy_override = FALSE;
 #endif /* DHD_LB */
-		netdev_update_features(net);
+		dhd_ndev_upd_features(dhd, net);
 #ifdef DHD_PM_OVERRIDE
 		g_pm_override = FALSE;
 #endif /* DHD_PM_OVERRIDE */
@@ -8560,6 +8586,8 @@ dhd_pri_open(struct net_device *net)
 
 #ifdef DHD_PCIE_NATIVE_RUNTIMEPM
 extern int dhdpcie_bus_suspend(struct  dhd_bus *bus, bool state, bool byint);
+#else
+extern int dhdpcie_bus_suspend(struct  dhd_bus *bus, bool state);
 #endif /* DHD_PCIE_NATIVE_RUNTIMEPM */
 
 void
@@ -8570,9 +8598,13 @@ dhd_poweroff_wowl(struct net_device *net)
 	DHD_ERROR(("%s:WLAN won't power-off, when platform power-off!\n", __func__));
 	dhd_suspend_resume_helper(dhd, 1, 1);
 
+#ifdef PCIE_FULL_DONGLE
 #ifdef DHD_PCIE_NATIVE_RUNTIMEPM
 	dhdpcie_bus_suspend(dhd->pub.bus, TRUE, TRUE);
+#else
+	dhdpcie_bus_suspend(dhd->pub.bus, TRUE);
 #endif /* DHD_PCIE_NATIVE_RUNTIMEPM */
+#endif /* CONFIG_BCMDHD_PCIE */
 }
 
 /*
@@ -21958,7 +21990,7 @@ dhd_nla_put_sssr_dump_len(void *ndev, uint32 *arr_len)
 #endif /* DHD_SSSR_DUMP */
 
 uint32
-dhd_get_time_str_len()
+dhd_get_time_str_len(void)
 {
 	char *ts = NULL, time_str[128];
 
