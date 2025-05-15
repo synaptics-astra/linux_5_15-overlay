@@ -162,7 +162,7 @@ static void sdioh_remove(struct sdio_func *func)
 static int bcmsdh_sdmmc_probe(struct sdio_func *func,
                               const struct sdio_device_id *id)
 {
-	int ret = 0;
+	int ret = 0, count = 0;
 
 	if (func == NULL)
 		return -EINVAL;
@@ -174,8 +174,18 @@ static int bcmsdh_sdmmc_probe(struct sdio_func *func,
 	sd_info(("Function#: 0x%04x\n", func->num));
 
 	/* 4318 doesn't have function 2 */
-	if ((func->num == 2) || (func->num == 1 && func->device == 0x4))
-		ret = sdioh_probe(func);
+	if ((func->num == 2) || (func->num == 1 && func->device == 0x4)) {
+		do{
+			ret = sdioh_probe(func);
+			if(0 == ret){
+				sd_info(("%s: sdioh_probe ok.\n", __FUNCTION__));
+				break;
+			}
+			sd_err(("%s: sdioh_probe has errors, retry.\n", __FUNCTION__));
+			msleep(50);
+			count ++;
+		}while(ret && count < 3);
+	}
 
 	return ret;
 }
