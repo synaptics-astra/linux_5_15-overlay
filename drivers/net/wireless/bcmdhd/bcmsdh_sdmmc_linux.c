@@ -328,6 +328,11 @@ static int dummy_probe(struct sdio_func *func,
 		if ((id->vendor != SDIO_VENDOR_ID_BROADCOM) &&
 			(id->vendor != SDIO_VENDOR_ID_SYNAPTICS))
 				return -ENODEV;
+
+		/* Remove 4381/4382 SDIO support */
+		if ((id->vendor == SDIO_VENDOR_ID_BROADCOM) &&
+			(id->device == 0xffff))
+				return -ENODEV;
 	}
 
 	if (func && (func->num != 2)) {

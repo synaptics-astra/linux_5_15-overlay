@@ -9181,7 +9181,6 @@ dhd_bus_download_firmware(struct dhd_bus *bus, osl_t *osh,
 	dhd_autosel_fwnv_name(bus->dhd, bus->fw_path, bus->nv_path, bus->fwsig_filename);
 #endif /* DHD_AUTOSEL_BINARY_FILENAME */
 
-
 	ret = dhdsdio_download_firmware(bus, osh, bus->sdh);
 
 	return ret;
@@ -10069,13 +10068,6 @@ _dhdsdio_download_firmware(struct dhd_bus *bus)
 		DHD_ERROR(("%s: dongle nvram file download failed\n", __FUNCTION__));
 		goto err;
 	}
-
-
-#if defined(DHD_AUTOSEL_BINARY_FILENAME)
-		dhd_autosel_blob_name(bus->dhd, &clm_blob_path);
-		/* update clm path to sdio bus */
-		dhd_bus_update_clm_path(bus, clm_blob_path);
-#endif /* DHD_AUTOSEL_BINARY_FILENAME */
 
 	/* Take arm out of reset */
 	if (dhdsdio_download_state(bus, FALSE)) {

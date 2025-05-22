@@ -13304,7 +13304,6 @@ dhd_histo_deinit(dhd_pub_t *dhd, uint64 *histo)
 	}
 }
 
-
 #if defined(DHD_AUTOSEL_BINARY_FILENAME)
 static chip_name_map_t chip_name_map[] = {
 /*   ChipID                Rev   FW_Name               NVRAM_Name              BLOB_Name            CERT_Name  */
