@@ -405,6 +405,28 @@ static void syna_vpp_init(struct drm_device *dev)
 	}
 }
 
+static int syna_vpp_check_supported_formats(struct drm_framebuffer *fb)
+{
+	switch (syna_drm_fb_format(fb)) {
+		case DRM_FORMAT_ARGB8888:
+		case DRM_FORMAT_XRGB8888:
+		case DRM_FORMAT_XBGR8888:
+		case DRM_FORMAT_ABGR8888:
+		case DRM_FORMAT_NV12:
+		case DRM_FORMAT_NV21:
+		case DRM_FORMAT_UYVY:
+		case DRM_FORMAT_VYUY:
+		case DRM_FORMAT_YUYV:
+		case DRM_FORMAT_YVYU:
+			break;
+		default:
+			DRM_ERROR("unsupported pixel format (format = %d)\n",
+					syna_drm_fb_format(fb));
+			return -EINVAL;
+	}
+	return 0;
+}
+
 void syna_vpp_exit(struct drm_device *dev)
 {
 	int i;
@@ -533,6 +555,34 @@ void syna_vpp_reset_planes(struct device *dev, void __iomem *syna_reg)
 	dev_info(dev, "Reset planes\n");
 
 	syna_vpp_set_plane_enabled(dev, syna_reg, 0, false);
+}
+
+/* check functions keeping same prototype as commit functions to avail future extension */
+int syna_vpp_set_surface_check(struct drm_device *dev, void __iomem *syna_reg,
+			  u32 plane, struct drm_framebuffer *fb,
+			  u32 posx, u32 posy)
+{
+	struct syna_framebuffer *syna_fb = to_syna_framebuffer(fb);
+	struct syna_gem_object *syna_obj;
+	struct bm_pt_param pt_param = { 0, };
+	struct berlin_meta *bm_meta_y = NULL;
+
+	syna_obj = (struct syna_gem_object *)(syna_fb->obj[0]);
+
+	/* check/validate the supported formats */
+	if (syna_vpp_check_supported_formats(fb))
+		return -EINVAL;
+
+	/* If non-contiguous imported dmabuf,
+	 * then check presence of bm meta data - IOMMU table */
+	if (syna_obj->dma_buf && syna_obj->sgt->nents > 1) {
+		if (syna_vpp_get_bm_details(syna_obj->dma_buf, &pt_param, &bm_meta_y)) {
+			DRM_DEBUG_DRIVER("imported scattered buffer w/o iommu pt unsupported\n");
+			return -EINVAL;
+		}
+	}
+
+	return 0;
 }
 
 void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,

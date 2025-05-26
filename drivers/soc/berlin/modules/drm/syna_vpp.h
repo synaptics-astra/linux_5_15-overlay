@@ -57,6 +57,10 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 			  u32 plane, struct drm_framebuffer *fb,
 			  u32 posx, u32 posy);
 
+int syna_vpp_set_surface_check(struct drm_device *dev, void __iomem *syna_reg,
+			  u32 plane, struct drm_framebuffer *fb,
+			  u32 posx, u32 posy);
+
 void syna_vpp_mode_set(struct device *dev, void __iomem *syna_reg,
 		       u32 h_display, u32 v_display,
 		       u32 hbps, u32 ht, u32 has,

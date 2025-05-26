@@ -28,24 +28,6 @@ static void syna_plane_set_surface(struct drm_crtc *crtc, struct drm_plane *plan
 		return;
 	}
 
-	switch (syna_drm_fb_format(fb)) {
-	case DRM_FORMAT_ARGB8888:
-	case DRM_FORMAT_XRGB8888:
-	case DRM_FORMAT_XBGR8888:
-	case DRM_FORMAT_ABGR8888:
-	case DRM_FORMAT_NV12:
-	case DRM_FORMAT_NV21:
-	case DRM_FORMAT_UYVY:
-	case DRM_FORMAT_VYUY:
-	case DRM_FORMAT_YUYV:
-	case DRM_FORMAT_YVYU:
-		break;
-	default:
-		DRM_ERROR("unsupported pixel format (format = %d)\n",
-			  syna_drm_fb_format(fb));
-		return;
-	}
-
 	syna_vpp_set_surface(plane->dev,
 				 syna_crtc->syna_reg,
 				 syna_plane->plane_id,
@@ -53,17 +35,45 @@ static void syna_plane_set_surface(struct drm_crtc *crtc, struct drm_plane *plan
 				 src_x, src_y);
 }
 
+static int syna_plane_set_surface_check(struct drm_crtc *crtc, struct drm_plane *plane,
+				struct drm_framebuffer *fb,
+				const uint32_t src_x, const uint32_t src_y)
+{
+	struct syna_plane *syna_plane = to_syna_plane(plane);
+	struct syna_crtc *syna_crtc = to_syna_crtc(crtc);
+	struct syna_framebuffer *syna_fb = to_syna_framebuffer(fb);
+
+	if (!syna_crtc || !syna_fb) {
+		DRM_ERROR("%s %d  syna crtc or fb is NULL!!\n",
+				__func__, __LINE__);
+		return -ENODEV;
+	}
+
+	return syna_vpp_set_surface_check(plane->dev,
+			syna_crtc->syna_reg,
+			syna_plane->plane_id,
+			fb,
+			src_x, src_y);
+}
+
 static int syna_plane_helper_atomic_check(struct drm_plane *plane,
 					  syna_drm_plane_state *state)
 {
 	struct drm_plane_state *plane_state = syna_get_drm_plane_state(state, plane);
+	struct drm_framebuffer *fb = plane_state->fb;
 	struct drm_crtc_state *crtc_new_state;
+	int ret;
 
 	if (!plane_state->crtc)
 		return 0;
 
 	crtc_new_state = drm_atomic_get_new_crtc_state(plane_state->state,
 							   plane_state->crtc);
+
+	ret = syna_plane_set_surface_check(plane_state->crtc, plane, fb,
+				   plane_state->src_x, plane_state->src_y);
+	if (ret)
+		return ret;
 
 	return drm_atomic_helper_check_plane_state(plane_state, crtc_new_state,
 						   0,
