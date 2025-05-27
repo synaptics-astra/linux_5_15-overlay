@@ -604,8 +604,6 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 	void *kernel_vir_dst_addr = NULL;
 #endif
 	int VPP_video_format = 0;
-	int VPP_mmu_enabled = 0;
-	int VPP_mmu_imported = 0;
 	VDEC_META_INFO kernel_vir_meta_addr = {0};
 	struct berlin_meta *bm_meta_y = NULL, *bm_meta_uv = NULL;
 	VPP_VBUF *curr_vpp_vbuf;
@@ -747,11 +745,12 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 		if (!ret) {
 			DRM_DEBUG_DRIVER("imported dmabuf is iommu enabled\n");
 			disp_phyaddr = (dma_addr_t) pt_param.phy_addr;
-			VPP_mmu_imported = 1;
 			if (bm_meta_y)
 				memcpy(&kernel_vir_meta_addr.uiLumaMtrrCfg[0],
 						&bm_meta_y->mtrr.mtrcfg[0],
 						sizeof(kernel_vir_meta_addr.uiLumaMtrrCfg));
+		} else {
+			DRM_ERROR("Fail to get dmabuf details\n");
 		}
 	}
 #ifndef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
@@ -774,7 +773,6 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 			syna_obj->ptaddr = disp_phyaddr;
 		}
 		disp_phyaddr = syna_obj->ptaddr;
-		VPP_mmu_enabled = 1;
 	}
 #endif
 	if (syna_obj->phyaddr) {
@@ -800,10 +798,10 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 	 * User space specifies 'x' and 'y' and this is used to tell the display
 	 * to scan out from part way through a buffer.
 	 */
-#ifdef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
-	disp_phyaddr += ((posy * pitch) + (posx * fb_cpp));
-	disp_phyaddr += fb->offsets[0];
-#endif
+	if (syna_obj->phyaddr) {
+		disp_phyaddr += ((posy * pitch) + (posx * fb_cpp));
+		disp_phyaddr += fb->offsets[0];
+	}
 
 	if (syna_obj_uv) {
 		if (syna_obj_uv->dma_buf) {
@@ -815,6 +813,8 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 					memcpy(&kernel_vir_meta_addr.uiChromaMtrrCfg[0],
 							&bm_meta_uv->mtrr.mtrcfg[0],
 							sizeof(kernel_vir_meta_addr.uiChromaMtrrCfg));
+			} else {
+				DRM_ERROR("Fail to retrive UV dmabuf details\n");
 			}
 		}
 #ifndef CONFIG_SYNA_GEM_ALLOCATE_FROM_CMA
@@ -834,10 +834,11 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 					DRM_ERROR("offset into buffer unsupported for iommu enabled frame\n\n");
 			}
 		}
-#else
-		disp_phyaddr_uv += fb->offsets[1];
-		disp_phyaddr_uv += ((posy * pitch_uv) + (posx * fb_cpp_uv));
 #endif
+		if (syna_obj_uv->phyaddr) {
+			disp_phyaddr_uv += fb->offsets[1];
+			disp_phyaddr_uv += ((posy * pitch_uv) + (posx * fb_cpp_uv));
+		}
 	}
 
 	kernel_vir_src_addr = syna_obj->kernel_vir_addr;
@@ -878,23 +879,19 @@ void syna_vpp_set_surface(struct drm_device *dev, void __iomem *syna_reg,
 		convert_frame_info(curr_vpp_vbuf, VPP_Format, 0, 0,
 				   width, height, (ARCH_PTR_TYPE)disp_phyaddr, disp_phyaddr_uv);
 		curr_vpp_vbuf->m_order = order;
-		if (VPP_mmu_imported) {
-			if (bm_meta_y || bm_meta_uv) {
-				//bit 0 - MTR on/off, bit 1 - MMU on/off
-				curr_vpp_vbuf->m_is_compressed = bm_meta_y->mtrr.mtr_flags;
-				curr_vpp_vbuf->m_buf_stride =
-					VPP_GET_MTR_STRIDE(kernel_vir_meta_addr.uiLumaMtrrCfg[2]);
-				curr_vpp_vbuf->m_buf_stride_UV =
-					VPP_GET_MTR_STRIDE(kernel_vir_meta_addr.uiChromaMtrrCfg[2]);
+		if (bm_meta_y || bm_meta_uv) {
+			//bit 0 - MTR on/off, bit 1 - MMU on/off
+			curr_vpp_vbuf->m_is_compressed = bm_meta_y->mtrr.mtr_flags;
+			curr_vpp_vbuf->m_buf_stride =
+				VPP_GET_MTR_STRIDE(kernel_vir_meta_addr.uiLumaMtrrCfg[2]);
+			curr_vpp_vbuf->m_buf_stride_UV =
+				VPP_GET_MTR_STRIDE(kernel_vir_meta_addr.uiChromaMtrrCfg[2]);
 
-				convert_mtr_info(&curr_vpp_vbuf->m_mtr_buf_desc_Y,
-							&kernel_vir_meta_addr.uiLumaMtrrCfg[0]);
-				convert_mtr_info(&curr_vpp_vbuf->m_mtr_buf_desc_UV,
-							&kernel_vir_meta_addr.uiChromaMtrrCfg[0]);
-			} else {
-				DRM_ERROR("meta data not found for MMU frame, plane-%d\n", plane);
-			}
-		} else if (VPP_mmu_enabled) {
+			convert_mtr_info(&curr_vpp_vbuf->m_mtr_buf_desc_Y,
+					&kernel_vir_meta_addr.uiLumaMtrrCfg[0]);
+			convert_mtr_info(&curr_vpp_vbuf->m_mtr_buf_desc_UV,
+					&kernel_vir_meta_addr.uiChromaMtrrCfg[0]);
+		} else if (!syna_obj->phyaddr) {
 			curr_vpp_vbuf->m_is_compressed = VPP_MTRMMU_EN_MASK;
 			curr_vpp_vbuf->m_buf_stride = curr_vpp_vbuf->m_buf_stride * VPP_MTRMMU_STRIDE_SHIFT;
 			curr_vpp_vbuf->m_buf_stride_UV = curr_vpp_vbuf->m_buf_stride_UV * VPP_MTRMMU_STRIDE_SHIFT;

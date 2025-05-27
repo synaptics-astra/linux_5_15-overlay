@@ -222,6 +222,8 @@ struct drm_gem_object *syna_gem_prime_import_sg_table(struct drm_device *dev,
 	syna_obj->sgt = sgt;
 	syna_obj->dma_buf = attach->dmabuf;
 	syna_obj->shm_handle.handle = 0;
+	if (sgt->nents == 1)
+		syna_obj->phyaddr = (dma_addr_t) sg_dma_address(syna_obj->sgt->sgl);
 
 	if (dma_buf_begin_cpu_access(syna_obj->dma_buf, DMA_BIDIRECTIONAL) != 0) {
 		DRM_ERROR("%s:%d dma_buf_begin_cpu_access fail\n",
