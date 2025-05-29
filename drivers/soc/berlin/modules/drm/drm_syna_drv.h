@@ -55,7 +55,6 @@ struct syna_drm_private {
 
 	void *pMipiDsiInfo;
 	bool is_fbconsole_enabled;
-	struct work_struct drm_work;
 };
 
 struct syna_plane {
@@ -126,5 +125,4 @@ void syna_read_config_priv(vpp_config_params *p_vpp_config_param);
 int syna_is_scaling_allowed(struct syna_drm_private *dev_priv,
 				ENUM_PLANE_ID plane_id, ENUM_CPCB_ID cpcb_id);
 
-void syna_fbcon_enable(struct drm_device *ddev);
 #endif /* !defined(__DRM_SYNA_DRV_H__) */
