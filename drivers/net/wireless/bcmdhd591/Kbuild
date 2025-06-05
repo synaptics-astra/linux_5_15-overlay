@@ -47,9 +47,14 @@
 M ?= $(shell pwd)
 
 ifeq ($(KERNEL_SRC),)
- BCMDHD_ROOT=$(srctree)/$(src)
+ BCMDHD_ROOT=$(src)
+ BCMDHD_ROOT_OLD=$(srctree)/$(src)
 else
  KBUILD_OPTIONS += BCMDHD_ROOT=$(shell cd $(KERNEL_SRC); readlink -e $(M))
+endif
+
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
+ DHDCFLAGS += -DDHD_ANDROID_IMG_BUILD
 endif
 
 ifeq ($(CONFIG_BCMDHD_PCIE),y)
@@ -221,8 +226,10 @@ DHDCFLAGS += -DPCIE_INB_DW
 # Hikey sched is not so optimized and hence need a higher timeout
 DHDCFLAGS += -DWAIT_FOR_DISCONNECT_MAX=20
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 #static if
 DHDCFLAGS += -DWL_STATIC_IF
+endif
 
 # Wapi
 #DHDCFLAGS += -DBCMWAPI_WPI -DBCMWAPI_WAI
@@ -702,15 +709,24 @@ DHDCFLAGS += -DDHD_USE_EARLYSUSPEND
 DHDCFLAGS += -DESCAN_RESULT_PATCH
 DHDCFLAGS += -DDUAL_ESCAN_RESULT_BUFFER
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 # NAN
 DHDCFLAGS += -DWL_NAN -DWL_NAN_DISC_CACHE -DWL_NANP2P
+endif
+
+ifeq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
+# CSI support
+DHDCFLAGS += -DCSI_SUPPORT
+endif
 
 # TWT HAL
 DHDCFLAGS += -DWL_TWT_HAL_IF
 
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
 # SAR Tx power scenario
 DHDCFLAGS += -DWL_SAR_TX_POWER
 DHDCFLAGS += -DWL_SAR_TX_POWER_CONFIG
+endif
 
 # OWE
 DHDCFLAGS += -DWL_OWE
@@ -1172,14 +1188,20 @@ ifneq ($(CONFIG_ARCH_ASTRA),)
 
 ifneq ($(CONFIG_BCMDHD_SDIO),)
 	DHDCFLAGS := $(filter-out -DCONFIG_DHD_USE_STATIC_BUF=$(CONFIG_DHD_USE_STATIC_BUF),$(DHDCFLAGS))
+	# WAR to avoid boot-up slow for multiple DHD insert
+	DHDCFLAGS += -DPOWERUP_MAX_RETRY=0 -DWIFI_TURNON_DELAY=0 -DWIFI_TURNOFF_DELAY=0
 endif # CONFIG_BCMDHD_SDIO
 
 endif # CONFIG_ARCH_ASTRA
 
 EXTRA_CFLAGS += $(DHDCFLAGS) -DDHD_DEBUG
 EXTRA_CFLAGS += -DDHD_COMPILED=\"$(BCMDHD_ROOT)\"
-EXTRA_CFLAGS += -I$(BCMDHD_ROOT)/include/ -I$(BCMDHD_ROOT)/
+EXTRA_CFLAGS += -I$(BCMDHD_ROOT)/include/ -I$(BCMDHD_ROOT)/ -I $(BCMDHD_ROOT_OLD)/include -I $(BCMDHD_ROOT_OLD)/
 KBUILD_CFLAGS += -I$(LINUXDIR)/include -I$(CURDIR) -Wno-date-time -Wno-vla -Wno-error
+
+ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
+KBUILD_CFLAGS += -Wno-macro-redefined -Wno-typedef-redefinition
+endif
 
 DHDOFILES := dhd_pno.o dhd_common.o dhd_ip.o dhd_custom_gpio.o \
     dhd_linux.o dhd_linux_sched.o dhd_cfg80211.o dhd_linux_wq.o aiutils.o \
@@ -1257,10 +1279,8 @@ ifneq ($(filter -DDHD_EVENT_LOG_FILTER, $(DHDCFLAGS)),)
 DHDOFILES += dhd_event_log_filter.o
 endif
 
-DHD_MODULE_NAME=dhd591
-ifneq ($(CONFIG_ANDROID),)
 DHD_MODULE_NAME=synadhd591
-endif
+
 $(DHD_MODULE_NAME)$(BCM_WLAN_CHIP_SUFFIX)-objs := $(DHDOFILES)
 obj-$(DRIVER_TYPE)   += $(DHD_MODULE_NAME)$(BCM_WLAN_CHIP_SUFFIX).o
 

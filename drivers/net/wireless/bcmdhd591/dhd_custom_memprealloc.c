@@ -272,7 +272,7 @@ void
 
 	return wlan_mem_array[section].mem_ptr;
 }
-EXPORT_SYMBOL(dhd_wlan_mem_prealloc);
+/* EXPORT_SYMBOL(dhd_wlan_mem_prealloc); */
 
 #ifdef DHD_DUMP_BUF_KVMALLOC
 #ifdef CONFIG_ARCH_EXYNOS
@@ -427,7 +427,7 @@ err_skb_alloc:
 	return -ENOMEM;
 }
 
-EXPORT_SYMBOL(dhd_init_wlan_mem);
+/* EXPORT_SYMBOL(dhd_init_wlan_mem); */
 
 void
 dhd_exit_wlan_mem(void)
@@ -501,5 +501,5 @@ dhd_exit_wlan_mem(void)
 
 	return;
 }
-EXPORT_SYMBOL(dhd_exit_wlan_mem);
+/* EXPORT_SYMBOL(dhd_exit_wlan_mem); */
 #endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */

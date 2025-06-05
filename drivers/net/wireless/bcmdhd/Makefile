@@ -43,7 +43,8 @@
 M ?= $(shell pwd)
 
 ifeq ($(KERNEL_SRC),)
- BCMDHD_ROOT=$(srctree)/$(src)
+ BCMDHD_ROOT=$(src)
+ BCMDHD_ROOT_OLD=$(srctree)/$(src)
 else
  KBUILD_OPTIONS += BCMDHD_ROOT=$(shell cd $(KERNEL_SRC); readlink -e $(M))
 endif
@@ -604,6 +605,8 @@ ifneq ($(CONFIG_BCMDHD_SDIO),)
   DHDCFLAGS += -DLIMIT_BORROW
   DHDCFLAGS += -DBULK_DEQUEUE
 
+  DHDCFLAGS += -DWIFI_TURNON_DELAY=0 -DWIFI_TURNOFF_DELAY=0
+
 ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)
   DHDCFLAGS += -DDHD_WOWL_IN_SUSPEND_SDIO
 endif
@@ -746,7 +749,7 @@ endif
 
 EXTRA_CFLAGS += $(DHDCFLAGS) -DDHD_DEBUG
 EXTRA_CFLAGS += -DDHD_COMPILED=\"$(BCMDHD_ROOT)\"
-EXTRA_CFLAGS += -I $(BCMDHD_ROOT)/include -I $(BCMDHD_ROOT)/
+EXTRA_CFLAGS += -I $(BCMDHD_ROOT)/include -I $(BCMDHD_ROOT) -I $(BCMDHD_ROOT_OLD)/include -I $(BCMDHD_ROOT_OLD)/
 KBUILD_CFLAGS += -I$(LINUXDIR)/include -I$(CURDIR) -Wno-date-time -Wno-vla -Wno-error
 
 ifneq ($(CONFIG_ANDROID_VENDOR_OEM_DATA),)

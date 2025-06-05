@@ -330,7 +330,7 @@ dhd_wlan_power(int onoff)
 #endif
 #else
 		if (wlan_reg_on == -1) {
-			DHD_ERROR(("%s: Skip setting gpio direction as gpio is invalid", __func__));
+			DHD_ERROR(("%s: Skip setting gpio direction as gpio is invalid\n", __func__));
 			return 0;
 		}
 		if (gpio_direction_output(wlan_reg_on, 1)) {
@@ -359,7 +359,7 @@ dhd_wlan_power(int onoff)
 #endif /* BCMSDIO */
 #else
 		if (wlan_reg_on == -1) {
-			DHD_ERROR(("%s: Skip setting gpio direction as gpio is invalid", __func__));
+			DHD_ERROR(("%s: Skip setting gpio direction as gpio is invalid\n", __func__));
 			return 0;
 		}
 		if (gpio_direction_output(wlan_reg_on, 0)) {
@@ -572,6 +572,11 @@ int
 dhd_wlan_init(void)
 {
 	int ret = 0;
+
+#if defined(CONFIG_ARCH_ASTRA) && defined(BCMSDIO)
+	msleep(1000);
+#endif
+
 	DHD_ERROR(("%s: START.......\n", __func__));
 #ifdef DHD_USE_HOST_WAKE
 	ret = dhd_wifi_init_gpio();
@@ -631,6 +636,7 @@ dhd_wlan_deinit(void)
 #endif /* CUSTOMER_HW_AMLOGIC */
 #endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */
 }
+
 #ifndef BCMDHD_MODULAR
 /* Required only for Built-in DHD */
 device_initcall(dhd_wlan_init);
