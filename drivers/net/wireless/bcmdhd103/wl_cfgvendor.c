@@ -9956,10 +9956,12 @@ static int wl_cfgvendor_lstats_get_info(struct wiphy *wiphy,
 		return BCME_UNSUPPORTED;
 	}
 
+#ifdef WL_NAN
 	if (cfg->nancfg->pairing_in_prog) {
 		WL_ERR((" As NAN pairing is in progress, return busy for linkstats \n"));
 		return BCME_BUSY;
 	}
+#endif
 
 	outdata = (void *)MALLOCZ(cfg->osh, WLC_IOCTL_MAXLEN);
 	if (outdata == NULL) {
