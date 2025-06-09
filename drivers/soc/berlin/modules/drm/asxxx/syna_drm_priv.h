@@ -8,6 +8,7 @@
 
 
 #include "panel/panel.h"
+#include "syna_fl_info.h"
 
 #define MAX_CRTC	MAX_PANELS
 #define VOUT_DEVICE VOUT_TFT
@@ -17,6 +18,8 @@
 #define VPP_BUILD_IN_FRAME_GFX_HEIGHT   480
 #define VPP_BUILD_IN_FRAME_GFX_NULL_WIDTH    8
 #define VPP_BUILD_IN_FRAME_GFX_NULL_HEIGHT   8
+
+#define VPP_SUPPORT_SCALAR	0
 
 typedef enum __VPP_BUILD_IN_FRAME_TYPE__ {
 	VPP_BUILD_IN_FRAME_TYPE_GFX,
@@ -30,5 +33,6 @@ struct drm_encoder *syna_encoder_create(struct drm_device *dev,
 					ENUM_VOUT_CONNECTOR vout_id, ENUM_CPCB_ID cpcb_id,
 					int possible_crtc_mask);
 void syna_push_buildin_frame(u32 plane);
+int syna_vpp_get_disp_info(struct drm_device *dev, int crtc_ndx, fastlogo_info_t *fl_info);
 
 #endif /* !defined(__SYNA_DRM_PRIV_H__) */
