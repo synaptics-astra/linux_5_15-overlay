@@ -72,6 +72,12 @@ extern volatile bool dhd_mmc_suspend;
 #endif
 #include "bcmsdh_sdmmc.h"
 
+/* dhd_sd_mmc_clk_rate: dhd module param to select SDIO clock frequency
+ * dhd_sd_mmc_clk_rate <= Max freq of selected SDIO Bus Speed Mode
+ * */
+uint dhd_sd_mmc_clk_rate = 0;
+module_param(dhd_sd_mmc_clk_rate, uint, 0);
+
 #if (LINUX_VERSION_CODE <= KERNEL_VERSION(3, 0, 0)) || (LINUX_VERSION_CODE >= \
 	KERNEL_VERSION(4, 4, 0))
 static inline void
@@ -341,9 +347,13 @@ sdioh_attach(osl_t *osh, struct sdio_func *func)
 		/* Avoid the SDIO -84 (EILSEQ) Illegal byte sequence problem. */
 		sdioh_set_driver_strength(sd->func[0], 0x20);
 
-		/* With 22ohm resistors mouting, 4381WLBGA EVB is OK for 200MHz sdclk */
-		if (sdmmc_get_clock_rate(sd) != 200*1000*1000) {
-			sdmmc_set_clock_rate(sd, 200*1000*1000);
+		if (dhd_sd_mmc_clk_rate) {
+			sdmmc_set_clock_rate(sd, dhd_sd_mmc_clk_rate);
+		} else {
+			/* With 22ohm resistors mouting, 4381WLBGA EVB is OK for 200MHz sdclk */
+			if (sdmmc_get_clock_rate(sd) != 200*1000*1000) {
+				sdmmc_set_clock_rate(sd, 200*1000*1000);
+			}
 		}
 #endif /* CONFIG_SD_DS_DEFAULT */
 	/* 430132E only support clk rate up to SDR50/80Mhz */
@@ -1755,11 +1765,15 @@ sdioh_start(sdioh_info_t *sd, int stage)
 #ifndef CONFIG_SD_DS_DEFAULT
 					sdioh_set_driver_strength(sd->func[0], 0x20);
 
-					/* With 22ohm resistors mouting, 4381WLBGA EVB
-					 * is OK for 200MHz sdclk
-					 */
-					if (sdmmc_get_clock_rate(sd) != 200*1000*1000) {
-						sdmmc_set_clock_rate(sd, 200*1000*1000);
+					if (dhd_sd_mmc_clk_rate) {
+						sdmmc_set_clock_rate(sd, dhd_sd_mmc_clk_rate);
+					} else {
+						/* With 22ohm resistors mouting, 4381WLBGA EVB
+						 * is OK for 200MHz sdclk
+						 */
+						if (sdmmc_get_clock_rate(sd) != 200*1000*1000) {
+							sdmmc_set_clock_rate(sd, 200*1000*1000);
+						}
 					}
 #endif /* CONFIG_SD_DS_DEFAULT */
 				/* 430132E only support clk rate up to 80Mhz */

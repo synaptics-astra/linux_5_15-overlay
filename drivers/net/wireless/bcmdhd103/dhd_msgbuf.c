@@ -8317,6 +8317,8 @@ BCMFASTPATH(dhd_prot_process_msgbuf_rxcpl)(dhd_pub_t *dhd, int ringtype, uint32 
 		DHD_LB_DISPATCH_RX_PROCESS(dhd);
 	}
 
+	dhd->bus->tot_rxcpl = prot->tot_rxcpl;
+
 	return more;
 
 }
@@ -18105,7 +18107,6 @@ int dhd_get_hscb_info(dhd_pub_t *dhd, void **va, uint32 *len)
 	return BCME_OK;
 }
 
-#ifdef DHD_BUS_MEM_ACCESS
 int dhd_get_hscb_buff(dhd_pub_t *dhd, uint32 offset, uint32 length, void *buff)
 {
 	if (!dhd->hscb_enable) {
@@ -18121,7 +18122,6 @@ int dhd_get_hscb_buff(dhd_pub_t *dhd, uint32 offset, uint32 length, void *buff)
 
 	return BCME_OK;
 }
-#endif /* DHD_BUS_MEM_ACCESS */
 
 #ifdef DHD_HP2P
 uint32

@@ -3132,10 +3132,8 @@ enum wlc_capext_coex_subfeature_bitpos {
 
 /* NAN sub-feature bit positions. These sub-features need to be reported */
 enum wlc_capext_nan_subfeature_bitpos {
-#ifdef NAN_DAM_ANDROID
 	WLC_CAPEXT_NAN_BITPOS_AUTODAM		= 0,
 	WLC_CAPEXT_NAN_BITPOS_P2P		= 1,
-#endif
 	WLC_CAPEXT_NAN_BITPOS_RANGE		= 2,
 	WLC_CAPEXT_NAN_BITPOS_MESH		= 3,
 	WLC_CAPEXT_NAN_BITPOS_MAX

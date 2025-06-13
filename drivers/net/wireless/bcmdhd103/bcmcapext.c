@@ -432,13 +432,9 @@ static const capext_bitpos_to_string_map_t capext_mbss_subfeature_map[] = {
  * Insert new entries in the array below in sorted order of output string to be printed
  */
 static const capext_bitpos_to_string_map_t capext_nan_subfeature_map[] = {
-#ifdef NAN_DAM_ANDROID
 	CAPEXT_SUBFEATURE_MAP(WLC_CAPEXT_NAN_BITPOS_AUTODAM, "autodam"),
-#endif
 	CAPEXT_SUBFEATURE_MAP(WLC_CAPEXT_NAN_BITPOS_MESH, "meshnan"),
-#ifdef NAN_DAM_ANDROID
 	CAPEXT_SUBFEATURE_MAP(WLC_CAPEXT_NAN_BITPOS_P2P, "nanp2p"),
-#endif
 	CAPEXT_SUBFEATURE_MAP(WLC_CAPEXT_NAN_BITPOS_RANGE, "nanrange"),
 	CAPEXT_SUBFEATURE_MAP(WLC_CAPEXT_NAN_BITPOS_MAX, NULL)
 };

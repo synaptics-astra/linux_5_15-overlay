@@ -180,6 +180,9 @@ int log_print_threshold;
  */
 #ifdef DHD_DEBUGABILITY_LOG_DUMP_RING
 int dhd_msg_level = DHD_ERROR_VAL | DHD_EVENT_VAL
+		| DHD_IOVAR_MEM_VAL
+		| DHD_FWLOG_VAL
+		| DHD_MSGTRACE_VAL
 #if defined(BOARD_HIKEY) || defined(BOARD_STB)
 		| DHD_FWLOG_VAL
 #endif /* BOARD_HIKEY || BOARD_STB */
@@ -188,6 +191,7 @@ int dhd_msg_level = DHD_ERROR_VAL | DHD_EVENT_VAL
 #endif /* REDUCE_PM_LOG */
 		| DHD_PKT_MON_VAL;
 int dhd_log_level = DHD_ERROR_VAL | DHD_EVENT_VAL
+                | DHD_MSGTRACE_VAL
 		| DHD_RPM_VAL
 		| DHD_PKT_MON_VAL | DHD_FWLOG_VAL | DHD_IOVAR_MEM_VAL;
 #else
@@ -198,7 +202,7 @@ int dhd_msg_level = DHD_ERROR_VAL
 #endif
 	/* For CUSTOMER_HW4 do not enable DHD_IOVAR_MEM_VAL by default */
 #if !defined(CUSTOMER_HW4) && !defined(DHD_EFI) && !defined(BOARD_HIKEY) && \
-	!defined(BOARD_STB)
+	!defined(BOARD_STB) && !defined(CONFIG_ARCH_ASTRA)
 	| DHD_IOVAR_MEM_VAL
 #endif /* !CUSTOMER_HW4 && !DHD_EFI */
 #ifndef OEM_ANDROID

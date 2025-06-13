@@ -3296,7 +3296,7 @@ fail:
 }
 
 /* workqueue to handle pairing event timeout */
-void
+static void
 wl_cfgnan_pairing_timeout_handler(struct work_struct *work)
 {
 	struct bcm_cfg80211 *cfg = NULL;
@@ -8775,7 +8775,9 @@ wl_cfgnan_data_path_iface_create_delete_handler(struct net_device *ndev,
 			 */
 			wl_cfgnan_add_ndi_data(cfg, idx, ifname, wdev);
 		} else if (type == NAN_WIFI_SUBCMD_DATA_PATH_IFACE_DELETE) {
+			cfg->wiphy_lock_held = TRUE;
 			ret = wl_cfgvif_del_if(cfg, ndev, NULL, ifname);
+			cfg->wiphy_lock_held = FALSE;
 			if (ret == BCME_OK) {
 				/* handled the post del ndi ops in _wl_cfg80211_del_if */
 			} else if (ret == -ENODEV) {

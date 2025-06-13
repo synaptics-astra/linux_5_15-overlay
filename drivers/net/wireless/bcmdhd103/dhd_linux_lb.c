@@ -1362,6 +1362,7 @@ void dhd_rx_napi_dispatcher_work(struct work_struct *work)
 	dhd_napi_schedule(dhd);
 }
 
+#define HT_RXCPL_WM      20000
 /**
  * dhd_lb_rx_napi_dispatch - load balance by dispatching the rx_napi_struct
  * to run on another CPU. The rx_napi_struct's poll function will retrieve all
@@ -1392,8 +1393,8 @@ dhd_lb_rx_napi_dispatch(dhd_pub_t *dhdp)
 	DHD_RX_NAPI_QUEUE_UNLOCK(&dhd->rx_napi_queue.lock, flags);
 
 	/* If sysfs lb_rxp_active is not set, schedule on current cpu */
-	if (!atomic_read(&dhd->lb_rxp_active) ||
-		(skb_queue_len(&dhd->rx_napi_queue) < DHD_LB_ACTIVE_LOW_WATERMARK)) {
+	if ((dhdp->curr_rxcpl < HT_RXCPL_WM) && (!atomic_read(&dhd->lb_rxp_active) ||
+		(skb_queue_len(&dhd->rx_napi_queue) < DHD_LB_ACTIVE_LOW_WATERMARK))) {
 		dhd_napi_schedule(dhd);
 		return;
 	}

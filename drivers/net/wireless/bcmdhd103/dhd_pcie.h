@@ -758,6 +758,9 @@ typedef struct dhd_bus {
 	uint32 ptm_bad_rxts_cont_cnt; /* count of successive pkts with bad txts */
 	uint32 ptm_bad_rxts_cont_cnt_max; /* max count of successive pkts with bad txts */
 	uint32 tot_rxcpl_last; /* total rxcpl value at counter reset */
+	uint32 tot_rxcpl;
+	uint32 old_rxcpl;
+	uint64 last_rx_measure_time;
 
 	/* ptm ts validation */
 	uint32	ptm_ts_validate;

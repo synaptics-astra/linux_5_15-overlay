@@ -5994,9 +5994,6 @@ wl_find_multiakm_combo_tuples(u32 multi_akm_auth)
 {
 	u8 num_tuples = 0;
 
-	if (multi_akm_auth & WPA3_AUTH_SAE_EXT_PSK) {
-		num_tuples++;
-	}
 	if (multi_akm_auth & WPA3_AUTH_SAE_PSK) {
 		num_tuples++;
 	}
@@ -6012,75 +6009,20 @@ wl_find_multiakm_combo_tuples(u32 multi_akm_auth)
 
 #define WPA_AKM_SUITE 0x0050F202
 static void
-wl_update_join_pref_tuple(u32 multi_akm_auth, uint8 **pref,
-	struct cfg80211_connect_params *sme)
-{
-	WL_DBG(("n_ciphers_pairwise %d\n", sme->crypto.n_ciphers_pairwise));
-
-	// mcast cipher will be chosen by fw
-	// The 1st tuple is lowest priority
-	WL_ERR(("n_ciphers_pairwise %d\n", sme->crypto.n_ciphers_pairwise));
-	if (multi_akm_auth & WPA2_AUTH_PSK_SHA256) {
-		wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK_SHA256,
-			WLAN_CIPHER_SUITE_CCMP, CRYPTO_ALGO_NONE);
-	}
-
-	if (multi_akm_auth & WPA2_AUTH_PSK) {
-		if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_1) {
-			// wpa tkip
-			if (sme->crypto.ciphers_pairwise[0] == WLAN_CIPHER_SUITE_TKIP) {
-				wl_prepare_joinpref_tuples(pref, WPA_AKM_SUITE,
-					WLAN_CIPHER_SUITE_TKIP, CRYPTO_ALGO_NONE);
-			} else {
-				// wpa ccmp
-				wl_prepare_joinpref_tuples(pref, WPA_AKM_SUITE,
-					WLAN_CIPHER_SUITE_CCMP, CRYPTO_ALGO_NONE);
-			}
-		} else if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_2) {
-			// wpa2 tkip
-			if (sme->crypto.ciphers_pairwise[0] == WLAN_CIPHER_SUITE_TKIP) {
-				wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK,
-					WLAN_CIPHER_SUITE_TKIP, CRYPTO_ALGO_NONE);
-			} else {
-				// wpa2 ccmp
-				wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK,
-					WLAN_CIPHER_SUITE_CCMP, CRYPTO_ALGO_NONE);
-			}
-		}
-	}
-
-	return;
-}
-
-static s32
-wl_set_multi_akm(struct net_device *dev, struct bcm_cfg80211 *cfg,
+wl_update_join_pref_tuple(u32 multi_akm, uint8 **pref,
 	struct cfg80211_connect_params *sme, wlcfg_assoc_info_t *assoc_info)
 {
-	int num_tuples = 0;
-	char smbuf[WLC_IOCTL_SMLEN];
-	uint8 buf[JOIN_PREF_MAX_BUF_SIZE];
-	uint8 *pref = buf;
-	int j;
-	int total_bytes = 0;
-	u32 multi_akm = 0;
-	s32 err = 0;
 	u32 sae_default_cipher_pairwise = WLAN_CIPHER_SUITE_CCMP;
 	u32 sae_default_cipher_group = WLAN_CIPHER_SUITE_CCMP;
+	bool matched = false;
+	int j;
 
-	/* Check for valid set AKM combinations */
-	for (j = 0; j < sme->crypto.n_akm_suites; j++) {
-		multi_akm |= wl_rsn_akm_wpa_auth_lookup(sme->crypto.akm_suites[j]);
-	}
-
-	num_tuples = wl_find_multiakm_combo_tuples(multi_akm);
-	WL_ERR(("MultiAKM combination 0x%x\n", multi_akm));
+	WL_ERR(("n_ciphers_pairwise %d\n", sme->crypto.n_ciphers_pairwise));
 	/* Currently supplicant layer multi-AKM is support is restricted to
 	* SAE and WPA2PSK for seamless roaming
 	*/
 	if (multi_akm == (WPA3_AUTH_SAE_PSK | WPA2_AUTH_PSK) ||
 		multi_akm == (WPA3_AUTH_SAE_PSK | WPA2_AUTH_PSK_SHA256)) {
-		bool matched = false;
-
 		/* Set auto_wpa_enabled to avoid wpa ie plumb */
 		assoc_info->auto_wpa_enabled = TRUE;
 		/* Update seamless_psk for AKMs needing psk plumb */
@@ -6101,7 +6043,77 @@ wl_set_multi_akm(struct net_device *dev, struct bcm_cfg80211 *cfg,
 		if (!matched) {
 			sae_default_cipher_pairwise = sme->crypto.ciphers_pairwise[0];
 		}
+		WL_DBG(("MultiAKM SAE: cipher pairwise/group=%08x/%08x\n",
+				sae_default_cipher_pairwise, sae_default_cipher_group));
+
+		wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_SAE,
+			sae_default_cipher_pairwise, sae_default_cipher_group);
+
+		if (multi_akm & WPA2_AUTH_PSK) {
+			wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK,
+				WLAN_CIPHER_SUITE_CCMP, WLAN_CIPHER_SUITE_CCMP);
+		}
+
+		if (multi_akm & WPA2_AUTH_PSK_SHA256) {
+			wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK_SHA256,
+				WLAN_CIPHER_SUITE_CCMP, WLAN_CIPHER_SUITE_CCMP);
+		}
+	} else {
+		// mcast cipher will be chosen by fw
+		// The 1st tuple is lowest priority
+		if (multi_akm & WPA2_AUTH_PSK_SHA256) {
+			wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK_SHA256,
+				WLAN_CIPHER_SUITE_CCMP, CRYPTO_ALGO_NONE);
+		}
+
+		if (multi_akm & WPA2_AUTH_PSK) {
+			if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_1) {
+				// wpa tkip
+				if (sme->crypto.ciphers_pairwise[0] == WLAN_CIPHER_SUITE_TKIP) {
+					wl_prepare_joinpref_tuples(pref, WPA_AKM_SUITE,
+						WLAN_CIPHER_SUITE_TKIP, CRYPTO_ALGO_NONE);
+				} else {
+					// wpa ccmp
+					wl_prepare_joinpref_tuples(pref, WPA_AKM_SUITE,
+						WLAN_CIPHER_SUITE_CCMP, CRYPTO_ALGO_NONE);
+				}
+			} else if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_2) {
+				// wpa2 tkip
+				if (sme->crypto.ciphers_pairwise[0] == WLAN_CIPHER_SUITE_TKIP) {
+					wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK,
+						WLAN_CIPHER_SUITE_TKIP, CRYPTO_ALGO_NONE);
+				} else {
+					// wpa2 ccmp
+					wl_prepare_joinpref_tuples(pref, WLAN_AKM_SUITE_PSK,
+						WLAN_CIPHER_SUITE_CCMP, CRYPTO_ALGO_NONE);
+				}
+			}
+		}
 	}
+
+	return;
+}
+
+static s32
+wl_set_multi_akm(struct net_device *dev, struct bcm_cfg80211 *cfg,
+	struct cfg80211_connect_params *sme, wlcfg_assoc_info_t *assoc_info)
+{
+	int num_tuples = 0;
+	char smbuf[WLC_IOCTL_SMLEN];
+	uint8 buf[JOIN_PREF_MAX_BUF_SIZE];
+	uint8 *pref = buf;
+	int j;
+	int total_bytes = 0;
+	u32 multi_akm = 0;
+	s32 err = 0;
+
+	/* Check for valid set AKM combinations */
+	for (j = 0; j < sme->crypto.n_akm_suites; j++) {
+		multi_akm |= wl_rsn_akm_wpa_auth_lookup(sme->crypto.akm_suites[j]);
+	}
+
+	num_tuples = wl_find_multiakm_combo_tuples(multi_akm);
+	WL_ERR(("MultiAKM 0x%x num_tuples %d\n", multi_akm, num_tuples));
 
 	bzero(buf, sizeof(buf));
 
@@ -6124,26 +6136,7 @@ wl_set_multi_akm(struct net_device *dev, struct bcm_cfg80211 *cfg,
 		return -EINVAL;
 	}
 
-	WL_ERR(("num_tuples %d\n", num_tuples));
-	WL_DBG(("MultiAKM SAE: cipher pairwise/group=%08x/%08x\n",
-		sae_default_cipher_pairwise, sae_default_cipher_group));
-
-	if (multi_akm & WPA3_AUTH_SAE_PSK) {
-		wl_prepare_joinpref_tuples(&pref, WLAN_AKM_SUITE_SAE,
-			sae_default_cipher_pairwise, sae_default_cipher_group);
-
-		if (multi_akm & WPA2_AUTH_PSK) {
-			wl_prepare_joinpref_tuples(&pref, WLAN_AKM_SUITE_PSK,
-				WLAN_CIPHER_SUITE_CCMP, WLAN_CIPHER_SUITE_CCMP);
-		}
-
-		if (multi_akm & WPA2_AUTH_PSK_SHA256) {
-			wl_prepare_joinpref_tuples(&pref, WLAN_AKM_SUITE_PSK_SHA256,
-				WLAN_CIPHER_SUITE_CCMP, WLAN_CIPHER_SUITE_CCMP);
-		}
-	} else {
-		wl_update_join_pref_tuple(multi_akm, &pref, sme);
-	}
+	wl_update_join_pref_tuple(multi_akm, &pref, sme, assoc_info);
 
 #ifdef MFP
 	if ((err = wl_cfg80211_set_mfp(cfg, dev, sme)) < 0) {

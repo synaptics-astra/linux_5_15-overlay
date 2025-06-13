@@ -14318,6 +14318,7 @@ const struct nla_policy acs_attr_policy[BRCM_VENDOR_ATTR_ACS_LAST] = {
 	[BRCM_VENDOR_ATTR_ACS_CHWIDTH] = { .type = NLA_U16 },
 	[BRCM_VENDOR_ATTR_ACS_CH_LIST] = { .type = NLA_BINARY },
 	[BRCM_VENDOR_ATTR_ACS_FREQ_LIST] = { .type = NLA_BINARY },
+	[BRCM_VENDOR_ATTR_ACS_LINK_ID] = { .type = NLA_S8 },
 };
 #endif /* WL_SOFTAP_ACS */
 

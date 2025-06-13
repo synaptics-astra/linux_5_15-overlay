@@ -84,7 +84,7 @@
 #define PREALLOC_WLAN_BUF_NUM		160
 #define PREALLOC_WLAN_SECTION_HEADER	24
 
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 #define DHD_SKB_1PAGE_BUFSIZE	(PAGE_SIZE*1)
 #define DHD_SKB_2PAGE_BUFSIZE	(PAGE_SIZE*2)
 #define DHD_SKB_4PAGE_BUFSIZE	(PAGE_SIZE*4)
@@ -112,7 +112,7 @@
 #define DHD_SKB_1PAGE_BUF_NUM	8
 #define DHD_SKB_2PAGE_BUF_NUM	8
 #define DHD_SKB_4PAGE_BUF_NUM	1
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 
 #define WLAN_SKB_1_2PAGE_BUF_NUM	((DHD_SKB_1PAGE_BUF_NUM) + \
 		(DHD_SKB_2PAGE_BUF_NUM))
@@ -158,12 +158,12 @@ static struct wlan_mem_prealloc wlan_mem_array[PREALLOC_WLAN_SEC_NUM] = {
 static void *wlan_static_scan_buf0;
 static void *wlan_static_scan_buf1;
 static void *wlan_static_dhd_info_buf;
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 static void *wlan_static_if_flow_lkup;
 #else
 static void *wlan_static_dhd_wlfc_buf;
 static void *wlan_static_dhd_wlfc_hanger;
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 #ifdef CONFIG_BCMDHD_PREALLOC_MEMDUMP
 static void *wlan_static_dhd_memdump_ram;
 #endif /* #ifdef CONFIG_BCMDHD_PREALLOC_MEMDUMP */
@@ -198,7 +198,7 @@ void
 		}
 		return wlan_static_dhd_info_buf;
 	}
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 	if (section == WLAN_STATIC_DHD_IF_FLOW_LKUP)  {
 		if (size > WLAN_DHD_IF_FLOW_LKUP_SIZE) {
 			pr_err("request DHD_WLFC size(%lu) is bigger than"
@@ -228,7 +228,7 @@ void
 		}
 		return wlan_static_dhd_wlfc_hanger;
 	}
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 #ifdef CONFIG_BCMDHD_PREALLOC_MEMDUMP
 	if (section == WLAN_STATIC_DHD_MEMDUMP_RAM) {
 		if (size > WLAN_DHD_MEMDUMP_SIZE) {
@@ -289,7 +289,7 @@ dhd_init_wlan_mem(void)
 	int i;
 	int j;
 
-#if !defined(CONFIG_BCMDHD_PCIE)
+#if !defined(BCMPCIE)
 	for (i = 0; i < DHD_SKB_1PAGE_BUF_NUM; i++) {
 		wlan_static_skb[i] = __dev_alloc_skb(DHD_SKB_1PAGE_BUFSIZE, GFP_KERNEL);
 		if (!wlan_static_skb[i]) {
@@ -297,7 +297,7 @@ dhd_init_wlan_mem(void)
 			goto err_skb_alloc;
 		}
 	}
-#endif /* !CONFIG_BCMDHD_PCIE */
+#endif /* !BCMPCIE */
 
 	for (i = DHD_SKB_1PAGE_BUF_NUM; i < WLAN_SKB_1_2PAGE_BUF_NUM; i++) {
 		wlan_static_skb[i] = __dev_alloc_skb(DHD_SKB_2PAGE_BUFSIZE, GFP_KERNEL);
@@ -307,23 +307,23 @@ dhd_init_wlan_mem(void)
 		}
 	}
 
-#if !defined(CONFIG_BCMDHD_PCIE)
+#if !defined(BCMPCIE)
 	wlan_static_skb[i] = __dev_alloc_skb(DHD_SKB_4PAGE_BUFSIZE, GFP_KERNEL);
 	if (!wlan_static_skb[i]) {
 		pr_err("Failed to alloc 4PAGE SKB BUF\n");
 		goto err_skb_alloc;
 	}
-#endif /* !CONFIG_BCMDHD_PCIE */
+#endif /* !BCMPCIE */
 
 	for (i = 0; i < PREALLOC_WLAN_SEC_NUM; i++) {
 		if (wlan_mem_array[i].size > 0) {
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 			wlan_mem_array[i].mem_ptr =
 				kvmalloc(wlan_mem_array[i].size, GFP_KERNEL);
 #else
 			wlan_mem_array[i].mem_ptr =
 				kmalloc(wlan_mem_array[i].size, GFP_KERNEL);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 
 			if (!wlan_mem_array[i].mem_ptr) {
 				pr_err("Failed to mem_alloc for WLAN\n");
@@ -332,21 +332,21 @@ dhd_init_wlan_mem(void)
 		}
 	}
 
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 	wlan_static_scan_buf0 = kvmalloc(WLAN_SCAN_BUF_SIZE, GFP_KERNEL);
 #else
 	wlan_static_scan_buf0 = kmalloc(WLAN_SCAN_BUF_SIZE, GFP_KERNEL);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	if (!wlan_static_scan_buf0) {
 		pr_err("Failed to alloc wlan_static_scan_buf0\n");
 		goto err_mem_alloc;
 	}
 
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 	wlan_static_scan_buf1 = kvmalloc(WLAN_SCAN_BUF_SIZE, GFP_KERNEL);
 #else
 	wlan_static_scan_buf1 = kmalloc(WLAN_SCAN_BUF_SIZE, GFP_KERNEL);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	if (!wlan_static_scan_buf1) {
 		pr_err("Failed to alloc wlan_static_scan_buf1\n");
 		goto err_mem_alloc;
@@ -364,17 +364,17 @@ dhd_init_wlan_mem(void)
 		goto err_mem_alloc;
 	}
 
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 	wlan_static_dhd_info_buf = kvmalloc(WLAN_DHD_INFO_BUF_SIZE, GFP_KERNEL);
 #else
 	wlan_static_dhd_info_buf = kmalloc(WLAN_DHD_INFO_BUF_SIZE, GFP_KERNEL);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	if (!wlan_static_dhd_info_buf) {
 		pr_err("Failed to alloc wlan_static_dhd_info_buf\n");
 		goto err_mem_alloc;
 	}
 
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 	wlan_static_if_flow_lkup = kvmalloc(WLAN_DHD_IF_FLOW_LKUP_SIZE,
 		GFP_KERNEL);
 	if (!wlan_static_if_flow_lkup) {
@@ -395,7 +395,7 @@ dhd_init_wlan_mem(void)
 		pr_err("Failed to alloc wlan_static_dhd_wlfc_hanger\n");
 		goto err_mem_alloc;
 	}
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 
 #ifdef CONFIG_BCMDHD_PREALLOC_MEMDUMP
 	wlan_static_dhd_memdump_ram = DUMP_BUF_MALLOC(WLAN_DHD_MEMDUMP_SIZE);
@@ -435,7 +435,7 @@ dhd_exit_wlan_mem(void)
 	}
 #endif /* CONFIG_BCMDHD_PREALLOC_MEMDUMP */
 
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 	if (wlan_static_if_flow_lkup) {
 		kvfree(wlan_static_if_flow_lkup);
 	}
@@ -447,13 +447,13 @@ dhd_exit_wlan_mem(void)
 	if (wlan_static_dhd_wlfc_hanger) {
 		kfree(wlan_static_dhd_wlfc_hanger);
 	}
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	if (wlan_static_dhd_info_buf) {
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 		kvfree(wlan_static_dhd_info_buf);
 #else
 		kfree(wlan_static_dhd_info_buf);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	}
 
 	if (wlan_static_dhd_log_dump_buf) {
@@ -465,28 +465,28 @@ dhd_exit_wlan_mem(void)
 	}
 
 	if (wlan_static_scan_buf1) {
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 		kvfree(wlan_static_scan_buf1);
 #else
 		kfree(wlan_static_scan_buf1);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	}
 
 	if (wlan_static_scan_buf0) {
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 		kvfree(wlan_static_scan_buf0);
 #else
 		kfree(wlan_static_scan_buf0);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	}
 
 	for (i = 0; i < PREALLOC_WLAN_SEC_NUM; i++) {
 		if (wlan_mem_array[i].mem_ptr) {
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 			kvfree(wlan_mem_array[i].mem_ptr);
 #else
 			kfree(wlan_mem_array[i].mem_ptr);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 		}
 	}
 

@@ -6262,6 +6262,12 @@ wl_cfgvif_notify_owe_event(struct bcm_cfg80211 *cfg, struct net_device *ndev,
 		eacopy(e->addr.octet, owe_info.peer);
 		owe_info.ie = data;
 		owe_info.ie_len = len;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0))
+		/* TODO: The parameter will be filled for both MLO and non-MLO station
+		 * connections for MLD AP mode.
+		 */
+		owe_info.assoc_link_id = -1;
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0) */
 		WL_INFORM_MEM(("Recieved owe info event for mac addr:" MACDBG "\n",
 			MAC2STRDBG((const u8*)(&e->addr))));
 		cfg80211_update_owe_info_event(ndev, &owe_info, GFP_ATOMIC);

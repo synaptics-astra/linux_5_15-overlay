@@ -391,9 +391,7 @@ static void dhdpcie_dump_sreng_regs(dhd_bus_t *bus);
 /* IOVar table */
 enum {
 	IOV_INTR = 1,
-#ifdef DHD_BUS_MEM_ACCESS
 	IOV_MEMBYTES,
-#endif /* DHD_BUS_MEM_ACCESS */
 	IOV_MEMSIZE,
 	IOV_SET_DOWNLOAD_STATE,
 	IOV_SET_DOWNLOAD_INFO,
@@ -500,9 +498,7 @@ enum {
 #endif /* D2H_MINIDUMP */
 
 	IOV_HSCBSIZE, /* get HSCB buffer size */
-#ifdef DHD_BUS_MEM_ACCESS
 	IOV_HSCBBYTES, /* copy HSCB buffer */
-#endif
 
 #ifdef DHD_FWTRACE
 	IOV_FWTRACE,   /* Enable/disable firmware tracing */
@@ -549,9 +545,7 @@ enum {
 
 const bcm_iovar_t dhdpcie_iovars[] = {
 	{"intr",	IOV_INTR,	0, 	0, IOVT_BOOL,	0 },
-#ifdef DHD_BUS_MEM_ACCESS
 	{"membytes",	IOV_MEMBYTES,	0, 	0, IOVT_BUFFER,	2 * sizeof(int) },
-#endif /* DHD_BUS_MEM_ACCESS */
 	{"memsize",	IOV_MEMSIZE,	0, 	0, IOVT_UINT32,	0 },
 	{"dwnldstate",	IOV_SET_DOWNLOAD_STATE,	0, 	0, IOVT_BOOL,	0 },
 	{"dwnldinfo",	IOV_SET_DOWNLOAD_INFO,	0, 	0, IOVT_BUFFER,
@@ -664,9 +658,7 @@ const bcm_iovar_t dhdpcie_iovars[] = {
 #endif /* D2H_MINIDUMP */
 
 	{"hscbsize",	IOV_HSCBSIZE,	0,	0,	IOVT_UINT32,	0 },
-#ifdef DHD_BUS_MEM_ACCESS
 	{"hscbbytes",	IOV_HSCBBYTES,	0,	0,	IOVT_BUFFER,	2 * sizeof(int32) },
-#endif
 
 #ifdef DHD_FWTRACE
 	{"fwtrace",	IOV_FWTRACE,	0,      0,	IOVT_UINT32,	0 },
@@ -6058,7 +6050,7 @@ dhdpcie_dump_sreng_regs(dhd_bus_t *bus)
 }
 #endif /* DHD_FW_COREDUMP */
 
-void
+static void
 dhd_change_dumptype_for_d2h_timeout(dhd_pub_t *dhdp)
 {
 	int ret;
@@ -9402,7 +9394,6 @@ dhdpcie_bus_doiovar(dhd_bus_t *bus, const bcm_iovar_t *vi, uint32 actionid, cons
 		int_val = (int32)bus->ramsize;
 		bcopy(&int_val, arg, val_size);
 		break;
-#ifdef DHD_BUS_MEM_ACCESS
 	case IOV_SVAL(IOV_MEMBYTES):
 	case IOV_GVAL(IOV_MEMBYTES):
 	{
@@ -9466,7 +9457,6 @@ dhdpcie_bus_doiovar(dhd_bus_t *bus, const bcm_iovar_t *vi, uint32 actionid, cons
 		bcmerror = dhdpcie_bus_membytes(bus, set, bar_region, address, data, size);
 		break;
 	}
-#endif /* DHD_BUS_MEM_ACCESS */
 
 	/* Debug related. Dumps core registers or one of the dongle memory */
 	case IOV_GVAL(IOV_DUMP_DONGLE):
@@ -9633,7 +9623,6 @@ dhdpcie_bus_doiovar(dhd_bus_t *bus, const bcm_iovar_t *vi, uint32 actionid, cons
 		int_val = (int32)bus->coex_dtcm_size;
 		bcopy(&int_val, arg, val_size);
 		break;
-#if defined(DHD_BUS_MEM_ACCESS)
 	case IOV_SVAL(IOV_COEX_ITCMBASE):
 		bus->coex_itcm_base = int_val;
 		break;
@@ -9646,7 +9635,6 @@ dhdpcie_bus_doiovar(dhd_bus_t *bus, const bcm_iovar_t *vi, uint32 actionid, cons
 	case IOV_SVAL(IOV_COEX_DTCMSIZE):
 		bus->coex_dtcm_size = int_val;
 		break;
-#endif /* DHD_BUS_MEM_ACCESS */
 #endif /* COEX_CPU */
 
 	case IOV_GVAL(IOV_CC_NVMSHADOW):
@@ -10308,11 +10296,9 @@ dhdpcie_bus_doiovar(dhd_bus_t *bus, const bcm_iovar_t *vi, uint32 actionid, cons
 	case IOV_GVAL(IOV_HSCBSIZE):
 		bcmerror = dhd_get_hscb_info(bus->dhd, NULL, (uint32 *)arg);
 		break;
-#ifdef DHD_BUS_MEM_ACCESS
 		case IOV_GVAL(IOV_HSCBBYTES):
 		bcmerror = dhd_get_hscb_buff(bus->dhd, int_val, int_val2, (void *)arg);
 		break;
-#endif
 #ifdef D2H_MINIDUMP
 	case IOV_GVAL(IOV_MINIDUMP_OVERRIDE):
 		int_val = bus->d2h_minidump_override;
@@ -14914,8 +14900,14 @@ dhdpci_bus_read_frames(dhd_bus_t *bus)
 #else
 	more |= dhd_prot_process_msgbuf_rxcpl(bus->dhd, DHD_REGULAR_RING, &rxcpl_items);
 #endif /* CONFIG_BCMDHD_DAL */
+#define SECOND_FROM_NS	1000000000 /* 1 second */
 	bus->last_process_rxcpl_time = OSL_LOCALTIME_NS();
-
+	if ((bus->last_process_rxcpl_time - bus->last_rx_measure_time) >
+		SECOND_FROM_NS) {
+		bus->dhd->curr_rxcpl = bus->tot_rxcpl - bus->old_rxcpl;
+		bus->old_rxcpl = bus->tot_rxcpl;
+		bus->last_rx_measure_time = bus->last_process_rxcpl_time;
+	}
 	bus->rx_cpl_post_time_usec =
 		(bus->last_process_rxcpl_time - bus->last_process_txcpl_time) / NSEC_PER_USEC;
 	dhd_histo_update(bus->dhd, bus->rx_cpl_post_time_histo, (uint32)bus->rx_cpl_post_time_usec);

@@ -603,6 +603,10 @@ dhd_wlan_init(void)
 	int ret = 0;
 	int ret1 = 0;
 
+#if defined(CONFIG_ARCH_ASTRA) && defined(BCMPCIE)
+		msleep(1000);
+#endif
+
 	DHD_ERROR(("%s: START.......\n", __func__));
 #ifdef DHD_USE_HOST_WAKE
 	ret = dhd_wifi_init_gpio();

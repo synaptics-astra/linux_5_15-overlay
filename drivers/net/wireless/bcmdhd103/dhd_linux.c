@@ -8269,9 +8269,7 @@ int dhd_register_net(struct net_device *net, bool need_rtnl_lock)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)) && defined(WL_CFG80211)
 	if (need_rtnl_lock) {
 		rtnl_lock();
-		wiphy_lock(net->ieee80211_ptr->wiphy);
 		err = cfg80211_register_netdevice(net);
-		wiphy_unlock(net->ieee80211_ptr->wiphy);
 		rtnl_unlock();
 	} else {
 		err = cfg80211_register_netdevice(net);
@@ -11653,9 +11651,7 @@ dhd_optimised_preinit_ioctls(dhd_pub_t *dhd)
 
 	uint32 frameburst = CUSTOM_FRAMEBURST_SET;
 	uint wnm_bsstrans_resp = 0;
-#ifdef DHD_BUS_MEM_ACCESS
 	uint32 enable_memuse = 1;
-#endif /* DHD_BUS_MEM_ACCESS */
 #ifdef DHD_PM_CONTROL_FROM_FILE
 	uint power_mode = PM_FAST;
 #endif /* DHD_PM_CONTROL_FROM_FILE */
@@ -12117,7 +12113,6 @@ dhd_optimised_preinit_ioctls(dhd_pub_t *dhd)
 	dhd->event_log_max_sets_queried = TRUE;
 	DHD_PRINT(("%s: event_log_max_sets: %d ret: %d\n",
 		__FUNCTION__, dhd->event_log_max_sets, ret));
-#ifdef DHD_BUS_MEM_ACCESS
 	ret = dhd_iovar(dhd, 0, "enable_memuse", (char *)&enable_memuse,
 			sizeof(enable_memuse), iovbuf, sizeof(iovbuf), FALSE);
 	if (ret < 0) {
@@ -12127,7 +12122,6 @@ dhd_optimised_preinit_ioctls(dhd_pub_t *dhd)
 		DHD_PRINT(("%s: enable_memuse = %d\n",
 			__FUNCTION__, enable_memuse));
 	}
-#endif /* DHD_BUS_MEM_ACCESS */
 
 #ifdef USE_WFA_CERT_CONF
 #ifdef USE_WL_FRAMEBURST
@@ -12690,9 +12684,7 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 #ifdef SUPPORT_SET_CAC
 	uint32 cac = 1;
 #endif /* SUPPORT_SET_CAC */
-#ifdef DHD_BUS_MEM_ACCESS
 	uint32 enable_memuse = 1;
-#endif /* DHD_BUS_MEM_ACCESS */
 
 #ifdef OEM_ANDROID
 #ifdef DHD_ENABLE_LPC
@@ -13451,7 +13443,6 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 	dhd->event_log_max_sets_queried = TRUE;
 	DHD_PRINT(("%s: event_log_max_sets: %d ret: %d\n",
 		__FUNCTION__, dhd->event_log_max_sets, ret));
-#ifdef DHD_BUS_MEM_ACCESS
 	ret = dhd_iovar(dhd, 0, "enable_memuse", (char *)&enable_memuse,
 			sizeof(enable_memuse), iovbuf, sizeof(iovbuf), FALSE);
 	if (ret < 0) {
@@ -13461,7 +13452,6 @@ dhd_legacy_preinit_ioctls(dhd_pub_t *dhd)
 		DHD_PRINT(("%s: enable_memuse = %d\n",
 			__FUNCTION__, enable_memuse));
 	}
-#endif /* DHD_BUS_MEM_ACCESS */
 
 #ifdef DISABLE_TXBFR
 	ret = dhd_iovar(dhd, 0, "txbf_bfr_cap", (char *)&txbf_bfr_cap, sizeof(txbf_bfr_cap), NULL,

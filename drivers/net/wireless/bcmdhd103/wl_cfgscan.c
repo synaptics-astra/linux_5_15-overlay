@@ -3408,6 +3408,10 @@ int wl_cfg80211_scan_stop(struct bcm_cfg80211 *cfg, bcm_struct_cfgdev *cfgdev)
 static void
 _wl_notify_scan_done(struct bcm_cfg80211 *cfg, bool aborted)
 {
+#if defined(CONFIG_TIZEN)
+	struct net_device *ndev = NULL;
+#endif /* CONFIG_TIZEN */
+
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
 	struct cfg80211_scan_info info;
 #endif
@@ -3423,6 +3427,15 @@ _wl_notify_scan_done(struct bcm_cfg80211 *cfg, bool aborted)
 #else
 	cfg80211_scan_done(cfg->scan_request, aborted);
 #endif
+
+#if defined(CONFIG_TIZEN)
+	ndev = bcmcfg_to_prmry_ndev(cfg);
+	if (aborted)
+		net_stat_tizen_update_wifi(ndev, WIFISTAT_SCAN_ABORT);
+	else
+		net_stat_tizen_update_wifi(ndev, WIFISTAT_SCAN_DONE);
+#endif /* CONFIG_TIZEN */
+
 	cfg->scan_request = NULL;
 }
 
@@ -3610,31 +3623,6 @@ exit:
 
 }
 #endif /* WL_DRV_AVOID_SCANCACHE */
-
-void wl_notify_scan_done(struct bcm_cfg80211 *cfg, bool aborted)
-{
-#if defined(CONFIG_TIZEN)
-	struct net_device *ndev = NULL;
-#endif /* CONFIG_TIZEN */
-
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
-	struct cfg80211_scan_info info;
-
-	bzero(&info, sizeof(struct cfg80211_scan_info));
-	info.aborted = aborted;
-	cfg80211_scan_done(cfg->scan_request, &info);
-#else
-	cfg80211_scan_done(cfg->scan_request, aborted);
-#endif
-
-#if defined(CONFIG_TIZEN)
-	ndev = bcmcfg_to_prmry_ndev(cfg);
-	if (aborted)
-		net_stat_tizen_update_wifi(ndev, WIFISTAT_SCAN_ABORT);
-	else
-		net_stat_tizen_update_wifi(ndev, WIFISTAT_SCAN_DONE);
-#endif /* CONFIG_TIZEN */
-}
 
 #if defined(SUPPORT_RANDOM_MAC_SCAN)
 int
@@ -5998,6 +5986,9 @@ static void wl_cfgscan_acs_result_event(struct work_struct *work)
 			break;
 		}
 
+		/* TODO: The value of BRCM_VENDOR_ATTR_ACS_LINK_ID indicates the link id if
+		 * operating as AP MLD; -1 otherwise.
+		 */
 		if ((nla_put_u32(skb, BRCM_VENDOR_ATTR_ACS_PRIMARY_FREQ, result.pri_freq) < 0) ||
 		    (nla_put_u32(skb, BRCM_VENDOR_ATTR_ACS_SECONDARY_FREQ, result.sec_freq) < 0) ||
 		    (nla_put_u8(skb, BRCM_VENDOR_ATTR_ACS_VHT_SEG0_CENTER_CHANNEL,
@@ -6005,7 +5996,8 @@ static void wl_cfgscan_acs_result_event(struct work_struct *work)
 		    (nla_put_u8(skb, BRCM_VENDOR_ATTR_ACS_VHT_SEG1_CENTER_CHANNEL,
 				result.vht_seg1_center_ch) < 0) ||
 		    (nla_put_u16(skb, BRCM_VENDOR_ATTR_ACS_CHWIDTH, result.ch_width) < 0) ||
-		    (nla_put_u8(skb, BRCM_VENDOR_ATTR_ACS_HW_MODE, result.hw_mode) < 0)) {
+		    (nla_put_u8(skb, BRCM_VENDOR_ATTR_ACS_HW_MODE, result.hw_mode) < 0) ||
+		    (nla_put_s8(skb, BRCM_VENDOR_ATTR_ACS_LINK_ID, -1) < 0)) {
 			WL_ERR(("%s: Error, fail to fill the result\n", __FUNCTION__));
 			ret = BCME_BADARG;
 			break;

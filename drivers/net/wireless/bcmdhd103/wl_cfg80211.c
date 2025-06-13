@@ -4119,7 +4119,14 @@ _wl_cfg80211_post_ifdel(struct net_device *ndev, bool rtnl_lock_reqd, s32 ifidx)
 		WL_INFORM_MEM(("[%s] cfg80211_remove_if ifidx:%d, vif_count:%d, hal_state %d\n",
 			ndev->name, ifidx, cfg->vif_count, cfg->hal_state));
 
-		wl_cfg80211_remove_if(cfg, ifidx, ndev, rtnl_lock_reqd);
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+		if (cfg->wiphy_lock_held) {
+			schedule_delayed_work(&cfg->remove_iface_work, 0);
+		} else
+#endif /* LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) */
+		{
+			wl_cfg80211_remove_if(cfg, ifidx, ndev, rtnl_lock_reqd);
+		}
 		cfg->bss_pending_del_op = FALSE;
 	}
 
@@ -4242,7 +4249,7 @@ wl_cfg80211_create_iface(struct wiphy *wiphy,
 	 * the host interface creation.
 	 */
 	new_ndev = wl_cfg80211_post_ifcreate(primary_ndev,
-		event, addr, name, false);
+		event, addr, name, !rtnl_is_locked());
 
 	if (new_ndev) {
 		/* Iface post ops successful. Return ndev/wdev ptr */
@@ -18777,7 +18784,8 @@ void wl_cfg80211_detach(struct bcm_cfg80211 *cfg)
 #endif /* DIS_COEX_FOR_P2P_DISC */
 
 #if defined(WL_CFG80211_P2P_DEV_IF)
-	if (cfg->p2p_wdev)
+	/* Avoid function reentrant if p2p cleanup is in progress */
+	if (cfg->p2p_wdev && (cfg->p2p_cleanup == FALSE))
 		wl_cfgp2p_del_p2p_disc_if(cfg->p2p_wdev, cfg);
 #endif /* WL_CFG80211_P2P_DEV_IF  */
 #if defined(WL_ENABLE_P2P_IF) || defined(WL_NEWCFG_PRIVCMD_SUPPORT)
@@ -26381,8 +26389,16 @@ wl_notify_start_auth(struct bcm_cfg80211 *cfg,
 #else
 #ifdef WL_MLO
 	/* XXX */
-	/* In non-ml aware kernels, use MLD address for auth ind for SAE PMK calc. */
-	(void)memcpy_s(&ext_auth_param.bssid, ETHER_ADDR_LEN, e->addr.octet, ETHER_ADDR_LEN);
+	/* In non-ml aware kernels, use MLD for auth ind for SAE PMK calc.
+	 * If AP is none ML AP, use BSSID instead
+	 */
+	if (ETHER_ISNULLADDR(e->addr.octet))
+		(void)memcpy_s(&ext_auth_param.bssid,
+			ETHER_ADDR_LEN, evt_data->bssid.octet, ETHER_ADDR_LEN);
+	else
+		(void)memcpy_s(&ext_auth_param.bssid,
+			ETHER_ADDR_LEN, e->addr.octet, ETHER_ADDR_LEN);
+
 	if (cfg->mlo.supported && !ETHER_ISNULLADDR(e->addr.octet) &&
 			memcmp(evt_data->bssid.octet, e->addr.octet, ETH_ALEN)) {
 		/* report MLD address based bss for non ML aware external auth kernel I/F */

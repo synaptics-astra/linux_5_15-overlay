@@ -2250,6 +2250,7 @@ typedef struct dhd_pub {
 #if defined(DHD_SI_WD_RESET)
 	bool si_wd;
 #endif /* DHD_SI_WD_RESET */
+	uint32 curr_rxcpl;
 } dhd_pub_t;
 
 #if defined(__linux__)

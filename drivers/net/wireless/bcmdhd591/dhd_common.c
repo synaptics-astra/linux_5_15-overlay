@@ -196,7 +196,7 @@ int dhd_msg_level = DHD_ERROR_VAL
 	| DHD_FWLOG_VAL | DHD_EVENT_VAL
 #endif
 	/* For CUSTOMER_HW4 do not enable DHD_IOVAR_MEM_VAL by default */
-#if !defined(BOARD_HIKEY)
+#if !defined(BOARD_HIKEY) && !defined(CONFIG_ARCH_ASTRA)
 	| DHD_IOVAR_MEM_VAL
 #endif
 #ifndef OEM_ANDROID
@@ -863,11 +863,11 @@ uint fis_enab = FALSE;
 int
 dhd_sssr_mempool_init(dhd_pub_t *dhd)
 {
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 	dhd->sssr_mempool = (uint8 *) VMALLOCZ(dhd->osh, DHD_SSSR_MEMPOOL_SIZE);
 #else
 	dhd->sssr_mempool = (uint8 *) MALLOCZ(dhd->osh, DHD_SSSR_MEMPOOL_SIZE);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 	if (dhd->sssr_mempool == NULL) {
 		DHD_ERROR(("%s: MALLOC of sssr_mempool failed\n",
 			__FUNCTION__));
@@ -880,11 +880,11 @@ void
 dhd_sssr_mempool_deinit(dhd_pub_t *dhd)
 {
 	if (dhd->sssr_mempool) {
-#ifdef CONFIG_BCMDHD_PCIE
+#ifdef BCMPCIE
 		VMFREE(dhd->osh, dhd->sssr_mempool, DHD_SSSR_MEMPOOL_SIZE);
 #else
 		MFREE(dhd->osh, dhd->sssr_mempool, DHD_SSSR_MEMPOOL_SIZE);
-#endif /* CONFIG_BCMDHD_PCIE */
+#endif /* BCMPCIE */
 		dhd->sssr_mempool = NULL;
 	}
 }
@@ -2073,8 +2073,8 @@ dhd_wl_ioctl(dhd_pub_t *dhd_pub, int ifidx, wl_ioctl_t *ioc, void *buf, int len)
 	}
 
 	if (ioc->cmd == WLC_SCAN ||
-	    (ioc->cmd == WLC_SET_VAR && buf != NULL &&
-		     strncmp("escan", buf, 6) == 0)) {
+		(ioc->cmd == WLC_SET_VAR && buf != NULL &&
+		strncmp("escan", buf, 6) == 0)) {
 		dhd_if_t *ifp;
 
 		ifp = dhd_get_ifp(dhd_pub, ifidx);
@@ -4634,7 +4634,8 @@ dhd_iovar_op(dhd_pub_t *dhd_pub, int ifidx, const char *name,
 
 	actionid = set ? IOV_SVAL(vi->varid) : IOV_GVAL(vi->varid);
 
-	bcmerror = dhd_doiovar(dhd_pub, ifidx, vi, actionid, name, params, plen, arg, len, val_size);
+	bcmerror = dhd_doiovar(dhd_pub, ifidx, vi, actionid, name,
+		params, plen, arg, len, val_size);
 
 exit:
 	return bcmerror;
