@@ -1186,7 +1186,9 @@ static int dhdpcie_resume_dev(struct pci_dev *dev)
 	 * Re-enable L1ss in Resume path. Implementation defalts to NOP
 	 * If need override in the paltform file
 	 */
+#ifndef DHD_DISABLE_ASPM
 	dhd_plat_l1ss_ctrl(1);
+#endif /* DHD_DISABLE_ASPM */
 
 out:
 	return err;

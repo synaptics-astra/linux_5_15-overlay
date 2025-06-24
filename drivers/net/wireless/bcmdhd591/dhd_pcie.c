@@ -14543,6 +14543,7 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 	}
 
 	switch (device) {
+#if 0
 		case BCM4345_CHIP_ID:
 		case BCM43454_CHIP_ID:
 		case BCM43455_CHIP_ID:
@@ -14663,10 +14664,12 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 		case BCM43711_D11AX6E_ID:
 		case BCM43711_D11AC_ID:
 		case BCM43711_D11AX_ID:
+#endif
 		case BCM4381_CHIP_ID:
 		case BCM4381_D11AX_ID:
 		case BCM4382_CHIP_ID:
 		case BCM4382_D11AX_ID:
+#if 0
 		case BCM4388_CHIP_ID:
 		case BCM4388_D11AX_ID:
 		case BCM4389_CHIP_ID:
@@ -14675,7 +14678,7 @@ dhdpcie_chipmatch(uint16 vendor, uint16 device)
 		case BCM4383_D11AX_ID:
 		case BCM4385_D11AX_ID:
 		case BCM4385_CHIP_ID:
-
+#endif
 			return 0;
 		default:
 			DHD_ERROR(("%s: Unsupported vendor %x device %x\n",

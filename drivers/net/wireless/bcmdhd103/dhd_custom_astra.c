@@ -650,7 +650,7 @@ dhd_wlan_init(void)
 fail:
 	DHD_INFO(("%s: FINISH.......\n", __func__));
 	// add to free gpio resource
-	if (0 > ret) {
+	if (ret < 0) {
 		dhd_wifi_deinit_gpio();
 	}
 	return ret;

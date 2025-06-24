@@ -10245,8 +10245,10 @@ dhd_bus_start(dhd_pub_t *dhdp)
 	 * after firmware download completion due to link down issue
 	 * JIRA SWWLAN-142236: Amendment - Changed L1ss enable point
 	 */
+#ifndef DHD_DISABLE_ASPM
 	DHD_RPM(("%s: Enable L1ss EP side\n", __FUNCTION__));
 	dhd_plat_l1ss_ctrl(1);
+#endif /* DHD_DISABLE_ASPM */
 #endif /* BCMPCIE */
 
 #if defined(DHD_DEBUG) && defined(BCMSDIO)

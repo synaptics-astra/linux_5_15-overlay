@@ -60,6 +60,8 @@
 #endif /* CONFIG_WIFI_CONTROL_FUNC */
 #include <dhd_dbg.h>
 #include <dhd.h>
+#include <bcmdevs.h>
+#include <linux/pci.h>
 
 #ifdef CUSTOMER_HW_AMLOGIC
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0))
@@ -568,12 +570,40 @@ struct wifi_platform_data dhd_wlan_control = {
 #endif /* CUSTOMER_HW_AMLOGIC */
 };
 
+#ifdef BCMPCIE
+static int dhd_check_pcie_devices(void)
+{
+	struct pci_dev *dev;
+
+	dev = pci_get_device(PCI_ANY_ID, PCI_ANY_ID, NULL);
+	while (dev) {
+		printk(KERN_INFO "PCI device: %04x:%04x (class %06x) at %02x:%02x.%d\n",
+			   dev->vendor, dev->device,
+			   dev->class,
+			   dev->bus->number,
+			   PCI_SLOT(dev->devfn),
+			   PCI_FUNC(dev->devfn));
+
+		if (VENDOR_BROADCOM == dev->vendor) {
+			if ((BCM4381_CHIP_ID == dev->device) || (BCM4382_CHIP_ID == dev->device)) {
+				return 0;
+			}
+		}
+
+		dev = pci_get_device(PCI_ANY_ID, PCI_ANY_ID, dev);
+	}
+
+	return -ENODEV;
+}
+#endif /* BCMPCIE */
+
 int
 dhd_wlan_init(void)
 {
 	int ret = 0;
+	int ret1 = 0;
 
-#if defined(CONFIG_ARCH_ASTRA) && defined(BCMSDIO)
+#if defined(CONFIG_ARCH_ASTRA)
 	msleep(1000);
 #endif
 
@@ -595,6 +625,17 @@ dhd_wlan_init(void)
 	BCM_REFERENCE(ret);
 #endif /* DHD_USE_HOST_WAKE */
 
+#ifdef BCMPCIE
+	ret1 = dhd_check_pcie_devices();
+	if (ret1 < 0) {
+		DHD_ERROR(("%s: No supported device, ret=%d\n",
+			__func__, ret1));
+		goto fail;
+	}
+#else
+	BCM_REFERENCE(ret1);
+#endif /* BCMPCIE */
+
 #ifdef CONFIG_BROADCOM_WIFI_RESERVED_MEM
 #ifndef CUSTOMER_HW_AMLOGIC
 	/* Allocated by kernel */
@@ -606,12 +647,10 @@ dhd_wlan_init(void)
 #endif /* CUSTOMER_HW_AMLOGIC */
 #endif /* CONFIG_BROADCOM_WIFI_RESERVED_MEM */
 
-#ifdef DHD_USE_HOST_WAKE
 fail:
-#endif /* DHD_USE_HOST_WAKE */
 	DHD_INFO(("%s: FINISH.......\n", __func__));
 	// add to free gpio resource
-	if (0 > ret) {
+	if (ret < 0) {
 		dhd_wifi_deinit_gpio();
 	}
 	return ret;
