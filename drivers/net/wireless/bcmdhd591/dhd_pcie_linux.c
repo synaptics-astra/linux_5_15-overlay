@@ -3064,7 +3064,10 @@ dhd_dongle_mem_dump(void)
 	dhd_bus_mem_dump(g_dhd_bus->dhd);
 	return 0;
 }
+
+#ifdef CUSTOMER_HW4
 EXPORT_SYMBOL(dhd_dongle_mem_dump);
+#endif /* CUSTOMER_HW4 */
 #endif /* DHD_FW_COREDUMP */
 
 #if defined(CONFIG_ARCH_MSM) && defined(CONFIG_SEC_PCIE_L1SS)
@@ -3097,4 +3100,7 @@ dhd_bus_check_driver_up(void)
 
 	return isup;
 }
+
+#ifdef CUSTOMER_HW4
 EXPORT_SYMBOL(dhd_bus_check_driver_up);
+#endif /* CUSTOMER_HW4 */
