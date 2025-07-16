@@ -7,6 +7,7 @@
 #include "syna_lcdc_dev.h"
 #include "hal_dhub.h"
 #include "bcmbuf.h"
+#include "syna_lcdc_drv.h"
 
 #include "linux/slab.h"
 #include "asm/io.h"

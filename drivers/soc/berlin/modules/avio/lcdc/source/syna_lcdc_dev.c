@@ -7,6 +7,7 @@
 #include "avioGbl.h"
 #include "avio_memmap.h"
 #include "lcdc.h"
+#include "syna_lcdc_drv.h"
 #include "syna_lcdc_dev.h"
 #include "avio_io.h"
 #include "vpp_api.h"
