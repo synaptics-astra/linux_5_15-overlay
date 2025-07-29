@@ -79,10 +79,10 @@ static void syna_irq_handler(void *data)
 	struct syna_drm_private *dev_priv = dev->dev_private;
 
 	/* Allow isr_processing (fbcon,logo, etc.) callback
-	 * for only one CPCB in dual CPCB system also. 
+	 * for only one CPCB in dual CPCB system also.
 	 */
 	if (vblankParam->crtc_no == CPCB_1) {
-		if (!dev_priv->syna_vpp_isr_process)
+		if (dev_priv->syna_vpp_isr_process)
 			dev_priv->syna_vpp_isr_process(dev);
 	}
 
