@@ -75,6 +75,7 @@ int wrap_MV_VPPOBJ_GetBlockStatus(ENUM_VPP_BLOCK blkId, int blkSubID, int *statu
 int wrap_MV_VPPOBJ_GetDispWindow(int planeID, VPP_WIN *win, VPP_WIN_ATTR *attr);
 int wrap_MV_VPPOBJ_GetRefWindow(int planeID, VPP_WIN *win);
 int wrap_MV_VPPOBJ_GetHDMISinkFeatureMap(VPP_HDMI_SINK_CAPS *pSinkFeatureMap);
+void wrap_MV_VPP_HDMITX_5v_set(int enable);
 #ifdef __cplusplus
 }
 #endif

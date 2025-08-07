@@ -232,10 +232,14 @@ int syna_modeset_createEntries(struct syna_drm_private *dev_priv)
 				VPP_VOUT_DUAL_MODE_PIP))
 					cpcb_id = FIRST_CPCB;
 
-		if (VOUT_CONNECTOR_HDMI == vout_id)
-			dev_priv->connector[vout_id] = syna_hdmi_connector_create(dev);
-		else
+		if (VOUT_CONNECTOR_HDMI == vout_id) {
+			if(dev_priv->vpp_config_param.hdmitx_enable)
+				dev_priv->connector[vout_id] = syna_hdmi_connector_create(dev);
+			else
+				DRM_ERROR("config vout is hdmitx, but is powered off\n");
+		} else {
 			dev_priv->connector[vout_id] = syna_dsi_connector_create(dev);
+		}
 
 		if (IS_ERR(dev_priv->connector[vout_id])) {
 			DRM_ERROR("failed to create a connector\n");
