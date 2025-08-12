@@ -43,6 +43,7 @@ typedef enum __VPP_BUILD_IN_FRAME_TYPE__ {
 VPP_BUILD_IN_FRAME_TYPE syna_get_buidin_frame_type(ENUM_PLANE_ID plane_id);
 struct drm_encoder *syna_tmds_encoder_create(struct drm_device *dev,
 					ENUM_VOUT_CONNECTOR vout_id, ENUM_CPCB_ID cpcb_id);
+void syna_push_builtin_frames(void);
 void syna_push_buildin_frame(u32 plane);
 int syna_vpp_get_disp_info(struct drm_device *dev, int crtc_ndx, fastlogo_info_t *fl_info);
 
