@@ -89,7 +89,7 @@ else
 endif
 
 #any customize config put in cust_cfg.mk
-include $(BCMDHD_ROOT)/cust_cfg.mk
+#include $(BCMDHD_ROOT)/cust_cfg.mk
 #####################
 # SDIO/PCIe Basic feature
 #####################
