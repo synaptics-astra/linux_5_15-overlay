@@ -223,6 +223,12 @@ ifneq ($(CONFIG_BCMDHD_PCIE),)
 	DHDCFLAGS += -DDHD_LB_PRIMARY_CPUS=0x0F -DDHD_LB_SECONDARY_CPUS=0xF0
 # IRQSET in DHD
 	DHDCFLAGS += -DDHD_LB_IRQSET
+
+# Support Monitor Mode
+	DHDCFLAGS += -DWL_MONITOR
+
+# Enable monitor chanspec setting from cfg80211 ops
+	DHDCFLAGS += -DWL_CFG80211_MONITOR
 endif
 
 ifneq ($(CONFIG_BCMDHD_PCIE),)
