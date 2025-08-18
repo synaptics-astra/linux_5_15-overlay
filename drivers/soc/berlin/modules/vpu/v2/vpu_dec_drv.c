@@ -1883,7 +1883,8 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 	struct syna_vpu_dev *vpu = ctx->vpu;
 	struct v4l2_m2m_ctx *m2m_ctx = ctx->fh.m2m_ctx;
 	struct vb2_queue *src_vq, *dst_vq;
-	int ret;
+	struct vb2_v4l2_buffer *vb2_v4l2;
+	int j, ret;
 
 	vpu_srv_remove_from_pending(vpu->srv, ctx);
 
@@ -1893,6 +1894,19 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 	v4l2_m2m_update_stop_streaming_state(m2m_ctx, q);
 
 	if (V4L2_TYPE_IS_OUTPUT(q->type)) {
+		while ((vb2_v4l2 = v4l2_m2m_src_buf_remove(m2m_ctx))) {
+			if (vb2_v4l2 != &ctx->eof_flush_buf.vb) {
+				v4l2_m2m_buf_done(vb2_v4l2,
+						  VB2_BUF_STATE_ERROR);
+				vdpu_dbg(vpu, 5, "[%p] src done clear %d",
+					 m2m_ctx, vb2_v4l2->vb2_buf.index);
+			}
+		}
+
+		dst_vq = v4l2_m2m_get_dst_vq(m2m_ctx);
+		if (!vb2_start_streaming_called(dst_vq))
+			goto reset_inst;
+
 		ret = syna_vdec_drain_pool(ctx, SYNA_VPU_FW_VDEC_STRM);
 		if (ret) {
 			vdpu_err(vpu, "failed to drain the OUTPUT queue %x",
@@ -1905,10 +1919,21 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 
 		ctx->cur_src_buf = NULL;
 
-		dst_vq = v4l2_m2m_get_dst_vq(m2m_ctx);
-		if (vb2_start_streaming_called(dst_vq))
-			return;
+		return;
 	} else {
+		while ((vb2_v4l2 = v4l2_m2m_dst_buf_remove(m2m_ctx))) {
+			for (j = 0; j < vb2_v4l2->vb2_buf.num_planes; j++)
+				vb2_set_plane_payload(&vb2_v4l2->vb2_buf, j, 0);
+
+			v4l2_m2m_buf_done(vb2_v4l2, VB2_BUF_STATE_ERROR);
+			vdpu_dbg(vpu, 5, "[%p] dst done clear %d",
+				 m2m_ctx, vb2_v4l2->vb2_buf.index);
+		}
+
+		src_vq = v4l2_m2m_get_src_vq(m2m_ctx);
+		if (!vb2_start_streaming_called(src_vq))
+			goto reset_inst;
+
 		ret = 0;
 		if (ctx->dst_vb_bits || ctx->ref_slots)
 			ret = syna_vdec_drain_pool(ctx, SYNA_VPU_FW_VDEC_DISP);
@@ -1923,9 +1948,7 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 		if (ret)
 			goto reset_inst;
 
-		src_vq = v4l2_m2m_get_src_vq(m2m_ctx);
-		if (vb2_start_streaming_called(src_vq))
-			return;
+		return;
 	}
 
 reset_inst:
